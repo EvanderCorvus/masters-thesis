@@ -1,0 +1,6 @@
+.env
+.tmp/
+.venv/
+.vscode/
+__pycache__/
+ABM.mp4
