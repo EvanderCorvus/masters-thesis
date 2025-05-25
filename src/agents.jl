@@ -60,22 +60,18 @@ function agent_step!(agent, model, ::Leader)
         crowdedness = zeros(Float64, 6)
         reward = 0.0
         # TODO: add custom interaction range such that it needen't be the spacing of the env
-        nearby_agents_iterable = nearby_agents(agent, model)
-        iter_copy = Iterators.Stateful(nearby_agents_iterable)
-        n_neighbors = count(_ -> true, iter_copy)
-        nns = Matrix{Float64}(undef, n_neighbors, 2)
+        nns = Matrix{Float64}(undef, 2, 0)
 
-        @threads for (i, neighbor) in enumerate(nearby_agents_iterable) 
+        for neighbor in nearby_agents(agent, model) 
             delta = neighbor.pos - agent.pos
             relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
-            nns[i, :] = relative_vector
+            hcat(nns, relative_vector)
             
             d = norm(relative_vector) + eps()
             theta = atan(relative_vector[2], relative_vector[1])
             theta = (theta + 2π) % (2π)
             sector = Int(theta ÷ (π / 3))
-            # TODO: check if this is correct
-            atomic_add!(crowdedness[sector + 1], agent.diameter / d)
+            crowdedness[sector + 1] += agent.diameter / d
         end
        
         # Compute Action
