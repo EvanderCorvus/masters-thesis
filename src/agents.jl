@@ -1,0 +1,236 @@
+using Agents
+using Random, LinearAlgebra
+using Base.Threads
+include("reward.jl")
+include("utils.jl")
+include("pyagents.jl")
+include("pydata.jl")
+
+@agent struct Follower(ContinuousAgent{2, Float64})
+    orientation::Float64 = rand() * 2π
+    diameter::Float64
+    speed::Float64 = 1.0
+end
+
+@agent struct Leader(ContinuousAgent{2, Float64})
+    orientation::Float64 = rand() * 2π
+    diameter::Float64
+    speed::Float64 = 1.0
+    model::PyObject
+    replay_buffer::PyObject
+    prev_obs::Vector{Float64} = -1*ones(Float64, 6)
+    prev_action::Vector{Float64} = zeros(Float64, 2)
+    prev_reward::Float64 = 0.0
+    act_frequency::Int
+    batch_size::Int
+    step_count::Int = 0
+end
+
+@multiagent ABP(Leader, Follower) <: AbstractAgent
+
+function model_step!(model)
+    for (a, b) in interacting_pairs(model, model.interaction_range, :all)
+        F = abp_interaction!(
+            a, b, model.torque_strength, model.rotational_diffusion, 
+            model.dt, model.epsilon, model.env_size
+        )
+        if !isnothing(F)
+            a.vel += F
+            b.vel -= F
+        end
+    end
+    for a in allagents(model)
+        a.orientation += model.rot_noise_std*randn()
+        sine, cosine = sincos(a.orientation)
+        a.vel += a.speed.*[cosine, sine]
+        move_agent!(a, model, model.dt)
+        a.vel = [0.0, 0.0]
+    end
+    
+    model.step_count += 1
+end
+
+function agent_step!(agent, model)
+    agent_step!(agent, model, variant(agent))
+end
+
+function agent_step!(agent, model, ::Leader)
+    act_flag = model.step_count % agent.act_frequency == 0 || model.step_count == 1 #Let one step happend due to random init makeing positions weird
+    if act_flag
+        crowdedness = zeros(Float64, 6)
+        reward = 0.0
+        # TODO: add custom interaction range such that it needen't be the spacing of the env
+        nearby_agents_iterable = nearby_agents(agent, model)
+        iter_copy = Iterators.Stateful(nearby_agents_iterable)
+        n_neighbors = count(_ -> true, iter_copy)
+        nns = Matrix{Float64}(undef, n_neighbors, 2)
+
+        @threads for (i, neighbor) in enumerate(nearby_agents_iterable) 
+            delta = neighbor.pos - agent.pos
+            relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
+            nns[i, :] = relative_vector
+            
+            d = norm(relative_vector) + eps()
+            theta = atan(relative_vector[2], relative_vector[1])
+            theta = (theta + 2π) % (2π)
+            sector = Int(theta ÷ (π / 3))
+            # TODO: check if this is correct
+            atomic_add!(crowdedness[sector + 1], agent.diameter / d)
+        end
+       
+        # Compute Action
+        if agent.step_count >= agent.batch_size || !model.train_flag
+            action = agent.model.act(crowdedness)
+            agent.orientation = action[1]
+            agent.speed = action[2]
+        else
+            agent.orientation = rand() * 2π
+            agent.speed = 1.0
+            action = [agent.orientation, agent.speed]
+        end
+
+        # Compute Reward
+        if isempty(nns)
+            reward = -0.5 * model.reward_scale
+        else
+            n_neighbors = size(nns, 2)
+            nns = reshape(nns, n_neighbors, 2)
+            reward = _get_reward_curvature(
+                nns,
+                model.env_size,
+                model.reward_function,
+                model.reward_scale;
+            )
+        end
+        if model.train_flag
+            @info "Reward" Train=reward
+        else
+            @info "Reward" Test=reward
+        end
+        
+        if model.step_count > 1 && model.train_flag
+            agent.replay_buffer.add_transition(
+                agent.prev_obs, agent.prev_action, [agent.prev_reward], crowdedness
+            )
+        end
+        if model.train_flag
+            agent.prev_obs = crowdedness
+            agent.prev_action = action
+            agent.prev_reward = reward
+        end
+        agent.step_count += 1
+    end
+    if agent.step_count >= agent.batch_size && model.train_flag
+        data, info = agent.replay_buffer.sample(return_info=true)
+        loss_actor, loss_critic, entropy, entropy_coeff, td_error = agent.model.update(data)
+        agent.replay_buffer.update_priority(info["index"], td_error)
+        
+        @info "Loss" Actor = loss_actor Critic = loss_critic log_step_increment=0
+        @info "Entropy" Entropy = entropy Temperature = entropy_coeff log_step_increment=0
+    end
+end
+
+function agent_step!(agent, model, ::Follower)
+end
+
+function abp_interaction!(
+    a::ABP, b::ABP, torque_strength::Float64, rotational_diffusion::Float64, dt::Float64, epsilon::Float64, env_size::Float64)
+    
+    # TODO: Check if implementation is correct
+    orientation_diff = b.orientation - a.orientation
+    if variant(a) isa Follower
+        a.orientation = a.orientation + torque_strength*rotational_diffusion*dt*orientation_diff 
+    end
+    if variant(b) isa Follower
+        b.orientation = b.orientation - torque_strength*rotational_diffusion*dt*orientation_diff
+    end
+    # Calculate the distance between agents
+    x, y = a.pos, b.pos
+    d = norm(x .- y) + eps()
+    sigma = a.diameter
+    if d < 2^(1/6)*sigma
+        s_over_d = sigma / d
+        s_over_d_p8 = s_over_d^8
+        s_over_d_p14 = s_over_d^14
+        r = -(y .- x)
+        r -= env_size * round.(r ./ env_size)
+        F = 48 * epsilon * (s_over_d_p14 - 0.5*s_over_d_p8) * r
+        return F
+    end
+    return nothing
+end
+
+function reset!(model)
+    for a in allagents(model)
+        move_agent!(a, model)
+        a.vel = zeros(Float64, 2)
+        a.orientation = rand() * 2π
+        a.speed = 1.0
+    end
+    model.episode_id += 1
+    model.step_count = 0
+    
+end
+
+function initialize_model(;
+    n_followers::Int=64,
+    leaders::Dict,
+    interaction_range::Float64=1.0,
+    env_size::Float64=5.0,
+    rot_noise_std::Float64=0.1,
+    dt::Float64=5e-4,
+    torque_strength::Float64=0.1,
+    epsilon::Float64=1.0,
+    sigma::Float64=0.5,
+    train_flag::Bool=true,
+    kwargs...,
+    )
+    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=interaction_range)
+    properties = Dict(
+        :interaction_range => interaction_range,
+        :env_size => env_size,
+        :rotational_diffusion => kwargs[:rotational_diffusion],
+        :rot_noise_std => rot_noise_std,
+        :dt => dt,
+        :torque_strength => torque_strength,
+        :epsilon => epsilon,
+        :reward_function => generate_reward_func_dict(kwargs[:reward_type]),
+        :reward_scale => kwargs[:reward_scale],
+        :step_count => 0,
+        :episode_id => 1,
+        :train_flag => train_flag,
+    )
+    model = StandardABM(
+        ABP, space;
+        agent_step!,
+        model_step!,
+        properties=properties,
+    )
+
+    for _ in 1:n_followers
+        add_agent!(
+            ABP ∘ Follower,
+            model;
+            diameter=sigma,
+            vel=zeros(Float64, 2),
+        )
+    end
+    for (i, leader_model) in pairs(leaders)
+        add_agent!(
+            ABP ∘ Leader,
+            model;
+            diameter=sigma,
+            vel=zeros(Float64, 2),
+            model = leader_model,
+            replay_buffer = SingleAgentPrioritizedReplayBuffer(
+                kwargs[:buffer_size],
+                kwargs[:batch_size],
+                kwargs[:alpha],
+                kwargs[:beta],
+            ),
+            act_frequency = kwargs[:act_frequency],
+            batch_size = kwargs[:batch_size],
+        )
+    end
+    return model
+end

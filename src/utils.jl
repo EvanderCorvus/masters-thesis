@@ -1,0 +1,25 @@
+using Statistics
+function parse_hparams(config::Dict)
+    config["rot_noise_std"] = sqrt(config["dt"]*config["characteristic_size"]*2*config["rotational_diffusion"])
+    config["act_frequency"] = ceil(Int64, 2*config["sigma"]/config["dt"])
+    @info "Parsed Arguments" act_frequency = config["act_frequency"] rot_noise_std = config["rot_noise_std"]
+    return Dict(Symbol(k) => v for (k, v) in config)
+end
+
+function center_of_mass_PBC(
+    states::Matrix{Float64}, 
+    env_size::Float64
+    )::Vector{Float64}
+    
+    thetas = (2π / env_size) .* states
+    center_of_mass = Vector{Float64}(undef, 2)
+    
+    for i in eachindex(center_of_mass)
+        col = @view thetas[:, i] 
+        xi = mean(cos, col)
+        zeta = mean(sin, col)
+        phi = atan(-zeta, -xi) + π
+        center_of_mass[i] = env_size * phi / (2π)
+    end
+    return center_of_mass
+end
