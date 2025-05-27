@@ -4,3 +4,5 @@
 .vscode/
 __pycache__/
 ABM.mp4
+jobscript.sh
+output/
