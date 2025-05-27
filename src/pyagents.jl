@@ -325,8 +325,10 @@ class SoftActorCritic(nn.Module):
         return new_agent
 
 
+#CompiledSAC = tr.jit.script(SoftActorCritic)  # Compile the class for performance
 """
 
 # Create an instance of the Python class
 
 SoftActorCritic = pyimport("__main__").SoftActorCritic
+#CompiledSAC = pyimport("__main__").CompiledSAC

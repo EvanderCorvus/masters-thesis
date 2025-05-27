@@ -1,9 +1,9 @@
 using Agents
 using Random, LinearAlgebra
 using Base.Threads
+using PyCall
 include("reward.jl")
 include("utils.jl")
-include("pyagents.jl")
 include("pydata.jl")
 
 @agent struct Follower(ContinuousAgent{2, Float64})
@@ -76,9 +76,9 @@ function agent_step!(agent, model, ::Leader)
        
         # Compute Action
         if agent.step_count >= agent.batch_size || !model.train_flag
-            action = agent.model.act(crowdedness)
-            agent.orientation = action[1]
-            agent.speed = action[2]
+            action = @pycall agent.model.act(crowdedness)::Vector{Float32}
+            agent.orientation = convert(Float64, action[1])
+            agent.speed = convert(Float64, action[2])
         else
             agent.orientation = rand() * 2π
             agent.speed = 1.0
@@ -105,9 +105,9 @@ function agent_step!(agent, model, ::Leader)
         end
         
         if model.step_count > 1 && model.train_flag
-            agent.replay_buffer.add_transition(
+            @pycall agent.replay_buffer.add_transition(
                 agent.prev_obs, agent.prev_action, [agent.prev_reward], crowdedness
-            )
+            )::Nothing
         end
         if model.train_flag
             agent.prev_obs = crowdedness
@@ -115,14 +115,15 @@ function agent_step!(agent, model, ::Leader)
             agent.prev_reward = reward
         end
         agent.step_count += 1
-    end
-    if agent.step_count >= agent.batch_size && model.train_flag
-        data, info = agent.replay_buffer.sample(return_info=true)
-        loss_actor, loss_critic, entropy, entropy_coeff, td_error = agent.model.update(data)
-        agent.replay_buffer.update_priority(info["index"], td_error)
-        
-        @info "Loss" Actor = loss_actor Critic = loss_critic log_step_increment=0
-        @info "Entropy" Entropy = entropy Temperature = entropy_coeff log_step_increment=0
+    
+        if agent.step_count >= agent.batch_size && model.train_flag
+            data, info = @pycall agent.replay_buffer.sample(return_info=true)::Tuple{PyObject, Dict{String, Any}}
+            loss_actor, loss_critic, entropy, entropy_coeff, td_error = @pycall agent.model.update(data)::Tuple{Float64, Float64, Float64, Float64, PyObject}
+            @pycall agent.replay_buffer.update_priority(info["index"], td_error)::Nothing
+            
+            @info "Loss" Actor = loss_actor Critic = loss_critic log_step_increment=0
+            @info "Entropy" Entropy = entropy Temperature = entropy_coeff log_step_increment=0
+        end
     end
 end
 
