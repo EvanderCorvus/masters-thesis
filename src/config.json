@@ -10,7 +10,7 @@
     "rotational_diffusion": 1.0,
     "characteristic_size": 1.0,
 
-    "torque_strength": 10.0,
+    "torque_strength": 1000.0,
 
     "epsilon": 1.0,
     "sigma": 0.1,

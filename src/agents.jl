@@ -39,7 +39,7 @@ function model_step!(model)
             b.vel -= F
         end
     end
-    @threads for a in allagents(model)
+    for a in allagents(model)
         a.orientation += model.rot_noise_std*randn()
         sine, cosine = sincos(a.orientation)
         a.vel += a.speed.*[cosine, sine]
@@ -242,6 +242,44 @@ function initialize_model(;
             ),
             act_frequency = kwargs[:act_frequency],
             batch_size = kwargs[:batch_size],
+        )
+    end
+    return model
+end
+function initialize_model_only_followers(;
+    n_followers::Int=64,
+    interaction_range::Float64=1.0,
+    env_size::Float64=5.0,
+    rot_noise_std::Float64=0.1,
+    dt::Float64=5e-4,
+    torque_strength::Float64=0.1,
+    epsilon::Float64=1.0,
+    sigma::Float64=0.5,
+    kwargs...,
+    )
+    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=interaction_range)
+    properties = Dict(
+        :interaction_range => interaction_range,
+        :env_size => env_size,
+        :rotational_diffusion => kwargs[:rotational_diffusion],
+        :rot_noise_std => rot_noise_std,
+        :dt => dt,
+        :torque_strength => torque_strength,
+        :epsilon => epsilon,
+        :step_count => 0,
+        :episode_id => 1,
+    )
+    model = StandardABM(
+        ABP, space;
+        model_step!,
+        properties=properties,
+    )
+    for _ in 1:n_followers
+        add_agent!(
+            ABP ∘ Follower,
+            model;
+            diameter=sigma,
+            vel=zeros(Float64, 2),
         )
     end
     return model
