@@ -29,7 +29,9 @@ log_path = log_path*string(exp_id)*"/"
 
 mkdir(log_path)
 mkdir(log_path*"agents")
-
+open(log_path*"config.json", "w") do f
+        JSON.print(f, config, 2)
+end
 logger = TBLogger(log_path, tb_append)
 global_logger(logger)
 

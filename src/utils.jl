@@ -34,7 +34,37 @@ function count_directories(directory_path::String)::Int
     return count(isdir, readdir(directory_path, join=true))
 end
 
-function anglewrapper(x::Float64)::Float64
+function apply_angle_periodicity(x::Float64)::Float64
     """Wraps an angle in radians to the range [-π, π)."""
     return mod2pi(x) - π
+end
+
+function calculate_agent_size(particle_diameter, env_size, video_resolution=(800, 800), scale_factor=1.0)
+    # Handle different input types for env_size
+    if isa(env_size, Number)
+        env_width, env_height = env_size, env_size
+    elseif isa(env_size, Tuple) && length(env_size) == 2
+        env_width, env_height = env_size
+    else
+        error("env_size must be a number (for square) or tuple (width, height)")
+    end
+    
+    # Get video dimensions
+    video_width, video_height = video_resolution
+    
+    # Calculate pixels per unit in each dimension
+    pixels_per_unit_x = video_width / env_width
+    pixels_per_unit_y = video_height / env_height
+    
+    # Use the smaller ratio to ensure particles fit properly in both dimensions
+    pixels_per_unit = min(pixels_per_unit_x, pixels_per_unit_y)
+    
+    # Calculate agent size in pixels
+    # The particle diameter in axis units × pixels per unit × scale factor
+    agent_size = particle_diameter * pixels_per_unit * scale_factor
+    
+    # Ensure minimum size for visibility
+    agent_size = max(agent_size, 1.0)
+    
+    return round(Int, agent_size)
 end

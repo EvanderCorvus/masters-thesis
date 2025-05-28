@@ -1,6 +1,5 @@
 using JSON
 using CairoMakie
-using TensorBoardLogger
 using Logging
 using ProgressMeter
 using BenchmarkTools
@@ -25,19 +24,30 @@ end
 exp_id = count_directories(log_path) + 1
 log_path = log_path*string(exp_id)*"/"
 mkdir(log_path)
+open(log_path*"config.json", "w") do f
+        JSON.print(f, config, 2)
+end
+
 model = initialize_model_only_followers(; config...)
 function agent_color(agent)
     return variant(agent) isa Leader ? "#e7421f" : "#247bea"
 end
+resolution = (800, 800)
+agent_size = calculate_agent_size(
+    config[:sigma], 
+    config[:env_size], 
+    resolution, 
+    1.0
+)
 @info "Start Video"
-
 abmvideo(
     log_path*"ABM.mp4", model;
     agent_marker = :circle,
     agent_color = agent_color,
-    agent_size = 10,
+    agent_size = agent_size,
     dt = config[:act_frequency],
-    framerate = config[:frame_rate], frames = 1e3, 
-    title = "Active Brownian Dynamics"
+    framerate = config[:frame_rate], frames = 1e2, 
+    title = "Active Brownian Dynamics",
+    resolution = resolution,
 )
 @info "Done"

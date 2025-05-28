@@ -31,12 +31,13 @@ end
 function model_step!(model)
     for (a, b) in interacting_pairs(model, model.interaction_range, :all)
         F = abp_interaction!(
-            a, b, model.torque_strength, model.rotational_diffusion, 
-            model.dt, model.epsilon, model.env_size
+            a, b, model.alignment_torque_strength, model.cohesion_torque_strength,
+            model.rot_noise_std, model.epsilon, model.env_size
         )
         if !isnothing(F)
-            a.vel += F
-            b.vel -= F
+            # Force vectors goes from a to b
+            a.vel -= F
+            b.vel += F
         end
     end
     for a in allagents(model)
@@ -132,17 +133,16 @@ function agent_step!(agent, model, ::Follower)
 end
 
 function abp_interaction!(
-    a::ABP, b::ABP, torque_strength::Float64, 
-    rotational_diffusion::Float64, dt::Float64, 
-    epsilon::Float64, env_size::Float64
+    a::ABP, b::ABP, alignment_torque_strength::Float64, cohesion_torque_strength::Float64, 
+    rot_noise_std::Float64, epsilon::Float64, env_size::Float64
     )
     # Alignment Torque
     Δθ = mod2pi(b.orientation - a.orientation)-π
     if variant(a) isa Follower
-        a.orientation = a.orientation + 0.5*torque_strength*rotational_diffusion*dt*Δθ 
+        a.orientation = a.orientation + alignment_torque_strength*rot_noise_std*Δθ 
     end
     if variant(b) isa Follower
-        b.orientation = b.orientation - 0.5*torque_strength*rotational_diffusion*dt*Δθ
+        b.orientation = b.orientation - alignment_torque_strength*rot_noise_std*Δθ
     end
 
     # Cohesion Torque
@@ -152,15 +152,14 @@ function abp_interaction!(
     θ = atan(relative_vector[2], relative_vector[1])
     if variant(a) isa Follower
         Δθ = mod2pi(θ - a.orientation)-π
-        a.orientation = a.orientation + torque_strength*rotational_diffusion*dt*Δθ
+        a.orientation = a.orientation + cohesion_torque_strength*rot_noise_std*Δθ
     end
     if variant(b) isa Follower
-        θ = mod2pi(θ + π)-π
-        Δθ = mod2pi(θ - b.orientation)-π
-        b.orientation = b.orientation + torque_strength*rotational_diffusion*dt*Δθ
+        Δθ = mod2pi(-θ - b.orientation)-π
+        b.orientation = b.orientation + cohesion_torque_strength*rot_noise_std*Δθ
     end
 
-    d = norm(relative_vector) + eps()
+    d = norm(relative_vector) + eps() #maybe go back to 1e-6
     sigma = a.diameter
     if d < 2^(1/6)*sigma
         s_over_d = sigma / d
@@ -177,12 +176,11 @@ function reset!(model)
     for a in allagents(model)
         move_agent!(a, model)
         a.vel = zeros(Float64, 2)
-        a.orientation = rand() * 2π
+        a.orientation = mod2pi(rand())-π
         a.speed = 1.0
     end
     model.episode_id += 1
     model.step_count = 0
-    
 end
 
 function initialize_model(;
@@ -192,7 +190,8 @@ function initialize_model(;
     env_size::Float64=5.0,
     rot_noise_std::Float64=0.1,
     dt::Float64=5e-4,
-    torque_strength::Float64=0.1,
+    cohesion_torque_strength::Float64=1.0,
+    alignment_torque_strength::Float64=1.0,
     epsilon::Float64=1.0,
     sigma::Float64=0.5,
     train_flag::Bool=true,
@@ -202,10 +201,10 @@ function initialize_model(;
     properties = Dict(
         :interaction_range => interaction_range,
         :env_size => env_size,
-        :rotational_diffusion => kwargs[:rotational_diffusion],
         :rot_noise_std => rot_noise_std,
         :dt => dt,
-        :torque_strength => torque_strength,
+        :cohesion_torque_strength => cohesion_torque_strength,
+        :alignment_torque_strength => alignment_torque_strength,
         :epsilon => epsilon,
         :reward_function => generate_reward_func_dict(kwargs[:reward_type]),
         :reward_scale => kwargs[:reward_scale],
@@ -246,13 +245,15 @@ function initialize_model(;
     end
     return model
 end
+
 function initialize_model_only_followers(;
     n_followers::Int=64,
     interaction_range::Float64=1.0,
     env_size::Float64=5.0,
     rot_noise_std::Float64=0.1,
     dt::Float64=5e-4,
-    torque_strength::Float64=0.1,
+    cohesion_torque_strength::Float64=1.0,
+    alignment_torque_strength::Float64=1.0,
     epsilon::Float64=1.0,
     sigma::Float64=0.5,
     kwargs...,
@@ -261,10 +262,10 @@ function initialize_model_only_followers(;
     properties = Dict(
         :interaction_range => interaction_range,
         :env_size => env_size,
-        :rotational_diffusion => kwargs[:rotational_diffusion],
         :rot_noise_std => rot_noise_std,
         :dt => dt,
-        :torque_strength => torque_strength,
+        :cohesion_torque_strength => cohesion_torque_strength,
+        :alignment_torque_strength => alignment_torque_strength,
         :epsilon => epsilon,
         :step_count => 0,
         :episode_id => 1,
