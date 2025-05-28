@@ -7,13 +7,13 @@ include("utils.jl")
 include("pydata.jl")
 
 @agent struct Follower(ContinuousAgent{2, Float64})
-    orientation::Float64 = rand() * 2π
+    orientation::Float64 = rand() * 2π - π
     diameter::Float64
-    speed::Float64 = 1.0
+    speed::Float64 = 0.75
 end
 
 @agent struct Leader(ContinuousAgent{2, Float64})
-    orientation::Float64 = rand() * 2π
+    orientation::Float64 = rand() * 2π - π
     diameter::Float64
     speed::Float64 = 1.0
     model::PyObject
@@ -39,12 +39,13 @@ function model_step!(model)
             b.vel -= F
         end
     end
-    for a in allagents(model)
+    @threads for a in allagents(model)
         a.orientation += model.rot_noise_std*randn()
         sine, cosine = sincos(a.orientation)
         a.vel += a.speed.*[cosine, sine]
         move_agent!(a, model, model.dt)
         a.vel = [0.0, 0.0]
+        a.orientation = a.orientation % 2π
     end
     
     model.step_count += 1
@@ -65,13 +66,13 @@ function agent_step!(agent, model, ::Leader)
         for neighbor in nearby_agents(agent, model) 
             delta = neighbor.pos - agent.pos
             relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
-            hcat(nns, relative_vector)
+            nns = hcat(nns, relative_vector)
             
             d = norm(relative_vector) + eps()
             theta = atan(relative_vector[2], relative_vector[1])
             theta = (theta + 2π) % (2π)
             sector = Int(theta ÷ (π / 3))
-            crowdedness[sector + 1] += agent.diameter / d
+            @inbounds crowdedness[sector + 1] += agent.diameter / d
         end
        
         # Compute Action
@@ -131,27 +132,42 @@ function agent_step!(agent, model, ::Follower)
 end
 
 function abp_interaction!(
-    a::ABP, b::ABP, torque_strength::Float64, rotational_diffusion::Float64, dt::Float64, epsilon::Float64, env_size::Float64)
-    
-    # TODO: Check if implementation is correct
-    orientation_diff = b.orientation - a.orientation
+    a::ABP, b::ABP, torque_strength::Float64, 
+    rotational_diffusion::Float64, dt::Float64, 
+    epsilon::Float64, env_size::Float64
+    )
+    # Alignment Torque
+    Δθ = mod2pi(b.orientation - a.orientation)-π
     if variant(a) isa Follower
-        a.orientation = a.orientation + torque_strength*rotational_diffusion*dt*orientation_diff 
+        a.orientation = a.orientation + 0.5*torque_strength*rotational_diffusion*dt*Δθ 
     end
     if variant(b) isa Follower
-        b.orientation = b.orientation - torque_strength*rotational_diffusion*dt*orientation_diff
+        b.orientation = b.orientation - 0.5*torque_strength*rotational_diffusion*dt*Δθ
     end
-    # Calculate the distance between agents
+
+    # Cohesion Torque
     x, y = a.pos, b.pos
-    d = norm(x .- y) + eps()
+    delta = y - x
+    relative_vector = delta .- round.(delta ./ env_size) .* env_size
+    θ = atan(relative_vector[2], relative_vector[1])
+    if variant(a) isa Follower
+        Δθ = mod2pi(θ - a.orientation)-π
+        a.orientation = a.orientation + torque_strength*rotational_diffusion*dt*Δθ
+    end
+    if variant(b) isa Follower
+        θ = mod2pi(θ + π)-π
+        Δθ = mod2pi(θ - b.orientation)-π
+        b.orientation = b.orientation + torque_strength*rotational_diffusion*dt*Δθ
+    end
+
+    d = norm(relative_vector) + eps()
     sigma = a.diameter
     if d < 2^(1/6)*sigma
         s_over_d = sigma / d
         s_over_d_p8 = s_over_d^8
         s_over_d_p14 = s_over_d^14
-        r = -(y .- x)
-        r -= env_size * round.(r ./ env_size)
-        F = 48 * epsilon * (s_over_d_p14 - 0.5*s_over_d_p8) * r
+        
+        F = 48 * epsilon * (s_over_d_p14 - 0.5*s_over_d_p8) * relative_vector
         return F
     end
     return nothing
@@ -203,7 +219,6 @@ function initialize_model(;
         model_step!,
         properties=properties,
     )
-
     for _ in 1:n_followers
         add_agent!(
             ABP ∘ Follower,

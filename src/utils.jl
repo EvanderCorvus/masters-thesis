@@ -33,3 +33,8 @@ function count_directories(directory_path::String)::Int
     # Count the number of directories
     return count(isdir, readdir(directory_path, join=true))
 end
+
+function anglewrapper(x::Float64)::Float64
+    """Wraps an angle in radians to the range [-π, π)."""
+    return mod2pi(x) - π
+end

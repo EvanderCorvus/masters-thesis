@@ -7,45 +7,44 @@
     "env_size": 5.0,
     "interaction_range": 1.0,
 
-    "rotational_diffusion": 2.0,
-    "characteristic_size": 2.0,
+    "rotational_diffusion": 1.0,
+    "characteristic_size": 1.0,
 
-    "torque_strength": 1.0,
+    "torque_strength": 10.0,
 
     "epsilon": 1.0,
     "sigma": 0.1,
 
-    "dt": 5e-4,
+    "dt": 1e-4,
     "n_steps": 1e3,
-    "n_episodes": 4,
+    "n_episodes": 6,
 
     "test_steps": 1e3,
-    "frame_rate": 30,
+    "frame_rate": 24,
 
     "buffer_size": 1e3,
-    "batch_size": 128,
+    "batch_size": 512,
     "alpha": 0.5,
     "beta": 0.7,
 
     "future_discount_factor": 0.997,
     "polyak_tau": 0.999,
 
-    "entropy_coeff": 2.0,
-    "learning_rate_entropy": 1e-4,
+    "entropy_coeff": 1.0,
+    "learning_rate_entropy": 1e-2,
 
     "obs_dim": 6,
     "action_dim": 2,
     "act_scaling": [3.1415926535897932384, 0.25],
     "act_offset": [0.0, 0.75],
-    "act_frequency": 1000,
 
     "learning_rate_actor": 5e-7,
-    "hidden_dims_actor": [128, 128],
+    "hidden_dims_actor": [128, 256, 128],
     "grad_clip_actor": 5.0,
     "dropout_actor": 0.0,
 
-    "learning_rate_critic": 7e-7,
-    "hidden_dims_critic": [256, 256],
+    "learning_rate_critic": 7e-6,
+    "hidden_dims_critic": [256, 512, 256],
     "grad_clip_critic": 5.0,
     "dropout_critic": 0.0,
 
