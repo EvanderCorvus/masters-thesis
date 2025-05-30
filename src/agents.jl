@@ -51,11 +51,7 @@ function model_step!(model)
         sine, cosine = sincos(a.orientation)
         
         a.vel += a.speed.*[cosine, sine]
-        old_pos = deepcopy(a.pos)
-        @assert a.vel != [0.0, 0.0] "Agent velocity should not be zero before moving"
-        @assert a.speed > 0 "Agent speed should be positive"
         move_agent!(a, model, model.dt)
-        @assert old_pos != a.pos "Agent position not updated properly"
         a.vel = [0.0, 0.0]
         a.orientation = mod2pi(a.orientation+π)-π
     end
@@ -74,7 +70,7 @@ function agent_step!(agent, model, ::Leader)
         nns = Matrix{Float64}(undef, 2, 0)
         local_orientation = [agent.orientation]
 
-        for neighbor in nearby_agents(agent, model) 
+        for neighbor in nearby_agents(agent, model, agent.vision_range) 
             delta = neighbor.pos - agent.pos
             relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
             nns = hcat(nns, relative_vector)
