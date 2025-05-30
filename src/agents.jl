@@ -17,6 +17,7 @@ end
     orientation::Float64 = rand() * 2π - π
     diameter::Float64
     speed::Float64 = 1.0
+    vision_range::Float64 = 1.0
     model::PyObject
     replay_buffer::PyObject
     prev_obs::Vector{Float64} = -1*ones(Float64, 6)
@@ -197,6 +198,7 @@ function initialize_model(;
     leaders::Dict,
     interaction_range::Float64=1.0,
     env_spacing::Float64=1.0,
+    vision_range::Float64=1.0,
     env_size::Float64=5.0,
     rot_noise_std::Float64=0.1,
     dt::Float64=5e-4,
@@ -242,6 +244,7 @@ function initialize_model(;
             model;
             diameter=sigma,
             vel=zeros(Float64, 2),
+            vision_range=vision_range,
             model = leader_model,
             replay_buffer = SingleAgentPrioritizedReplayBuffer(
                 kwargs[:buffer_size],
