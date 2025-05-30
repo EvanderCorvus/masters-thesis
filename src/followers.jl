@@ -46,8 +46,7 @@ abmvideo(
     agent_color = agent_color,
     agent_size = agent_size,
     dt = config[:act_frequency],
-    framerate = config[:frame_rate], frames = 5e1, 
-    framerate = config[:frame_rate], frames = 2e2, 
+    framerate = config[:frame_rate], frames = 1e2, 
     title = "Active Brownian Dynamics",
     resolution = resolution,
 )
