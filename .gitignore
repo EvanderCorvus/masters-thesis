@@ -10,3 +10,4 @@ benchmarking.sh
 tensorboard.sh
 experiments/
 followers.sh
+src/config.json
