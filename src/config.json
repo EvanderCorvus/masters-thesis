@@ -1,6 +1,6 @@
 {
-    "n_followers": 32,
-    "n_leaders": 2,
+    "n_followers": 60,
+    "n_leaders": 4,
     "reward_type": "curv_exp",
     "reward_scale": 1.0,
     
@@ -8,19 +8,20 @@
     "interaction_range": 1.0,
     "env_spacing": 0.5,
     "vision_range": 1.0,
+    "env_spacing": 0.5,
 
     "rotational_diffusion": 1.0,
     "characteristic_size": 1.0,
 
-    "cohesion_torque_strength": 5.0,
-    "alignment_torque_strength": 15.0,
+    "cohesion_torque_strength": 3.5,
+    "alignment_torque_strength": 7.0,
 
     "epsilon": 1.0,
-    "sigma": 0.5,
+    "sigma": 0.1,
 
     "dt": 1e-4,
     "n_steps": 1e3,
-    "n_episodes": 6,
+    "n_episodes": 4,
 
     "test_steps": 1e3,
     "frame_rate": 12,
@@ -36,7 +37,7 @@
     "entropy_coeff": 1.0,
     "learning_rate_entropy": 1e-2,
 
-    "obs_dim": 6,
+    "obs_dim": 7,
     "action_dim": 2,
     "act_scaling": [3.1415926535897932384, 0.25],
     "act_offset": [0.0, 0.75],

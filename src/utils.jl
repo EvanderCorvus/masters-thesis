@@ -1,8 +1,10 @@
 using Statistics
 function parse_hparams(config::Dict)
     config["rot_noise_std"] = sqrt(config["dt"]*config["characteristic_size"]*2*config["rotational_diffusion"])
-    config["act_frequency"] = ceil(Int64, 2*config["sigma"]/config["dt"])
-    @info "Dynamical Arguments" act_frequency = config["act_frequency"] rot_noise_std = config["rot_noise_std"]
+    config["act_frequency"] = ceil(Int64, config["sigma"]/config["dt"])
+    config["interaction_range"] = 4*2^(1/6) * config["sigma"]
+    
+    @info "Dynamical Arguments" act_frequency = config["act_frequency"] rot_noise_std = config["rot_noise_std"] interaction_range = config["interaction_range"]
     return Dict(Symbol(k) => v for (k, v) in config)
 end
 
