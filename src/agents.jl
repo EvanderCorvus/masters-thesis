@@ -48,7 +48,7 @@ function model_step!(model)
         a.vel += a.speed.*[cosine, sine]
         move_agent!(a, model, model.dt)
         a.vel = [0.0, 0.0]
-        a.orientation = a.orientation % 2π
+        a.orientation = mod2pi(a.orientation+π)-π
     end
     
     model.step_count += 1
@@ -82,7 +82,7 @@ function agent_step!(agent, model, ::Leader)
             agent.orientation = convert(Float64, action[1])
             agent.speed = convert(Float64, action[2])
         else
-            agent.orientation = rand() * 2π
+            agent.orientation = rand() * 2π - π
             agent.speed = 1.0
             action = [agent.orientation, agent.speed]
         end
@@ -176,7 +176,7 @@ function reset!(model)
     for a in allagents(model)
         move_agent!(a, model)
         a.vel = zeros(Float64, 2)
-        a.orientation = mod2pi(rand())-π
+        a.orientation = rand()*2π - π
         a.speed = 1.0
     end
     model.episode_id += 1
