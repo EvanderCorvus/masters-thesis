@@ -63,11 +63,13 @@ function agent_step!(agent, model, ::Leader)
         reward = 0.0
         # TODO: add custom interaction range such that it needen't be the spacing of the env
         nns = Matrix{Float64}(undef, 2, 0)
+        local_orientation = [agent.orientation]
 
         for neighbor in nearby_agents(agent, model) 
             delta = neighbor.pos - agent.pos
             relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
             nns = hcat(nns, relative_vector)
+            local_orientation = vcat(local_orientation, neighbor.orientation)
             
             d = norm(relative_vector) + eps()
             theta = atan(relative_vector[2], relative_vector[1])
@@ -77,8 +79,10 @@ function agent_step!(agent, model, ::Leader)
         end
        
         # Compute Action
+        mean_orientation = mean(local_orientation)
+        obs = vcat(mean_orientation, crowdedness)
         if agent.step_count >= agent.batch_size || !model.train_flag
-            action = @pycall agent.model.act(crowdedness)::Vector{Float32}
+            action = @pycall agent.model.act(obs)::Vector{Float32}
             agent.orientation = convert(Float64, action[1])
             agent.speed = convert(Float64, action[2])
         else
@@ -108,11 +112,11 @@ function agent_step!(agent, model, ::Leader)
         
         if model.step_count > 1 && model.train_flag
             @pycall agent.replay_buffer.add_transition(
-                agent.prev_obs, agent.prev_action, [agent.prev_reward], crowdedness
+                agent.prev_obs, agent.prev_action, [agent.prev_reward], obs
             )::Nothing
         end
         if model.train_flag
-            agent.prev_obs = crowdedness
+            agent.prev_obs = obs
             agent.prev_action = action
             agent.prev_reward = reward
         end
@@ -187,6 +191,7 @@ function initialize_model(;
     n_followers::Int=64,
     leaders::Dict,
     interaction_range::Float64=1.0,
+    env_spacing::Float64=1.0,
     env_size::Float64=5.0,
     rot_noise_std::Float64=0.1,
     dt::Float64=5e-4,
@@ -197,7 +202,7 @@ function initialize_model(;
     train_flag::Bool=true,
     kwargs...,
     )
-    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=interaction_range)
+    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=env_spacing)
     properties = Dict(
         :interaction_range => interaction_range,
         :env_size => env_size,
@@ -250,6 +255,7 @@ function initialize_model_only_followers(;
     n_followers::Int=64,
     interaction_range::Float64=1.0,
     env_size::Float64=5.0,
+    env_spacing::Float64=1.0,
     rot_noise_std::Float64=0.1,
     dt::Float64=5e-4,
     cohesion_torque_strength::Float64=1.0,
@@ -258,7 +264,7 @@ function initialize_model_only_followers(;
     sigma::Float64=0.5,
     kwargs...,
     )
-    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=interaction_range)
+    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=env_spacing)
     properties = Dict(
         :interaction_range => interaction_range,
         :env_size => env_size,
