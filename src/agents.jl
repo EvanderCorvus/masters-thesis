@@ -9,7 +9,7 @@ include("pydata.jl")
 @agent struct Follower(ContinuousAgent{2, Float64})
     orientation::Float64 = rand() * 2π - π
     diameter::Float64
-    speed::Float64 = 0.75
+    speed::Float64 = 1.0
     torque::Float64 = 0.0
 end
 
@@ -51,7 +51,11 @@ function model_step!(model)
         sine, cosine = sincos(a.orientation)
         
         a.vel += a.speed.*[cosine, sine]
+        old_pos = deepcopy(a.pos)
+        @assert a.vel != [0.0, 0.0] "Agent velocity should not be zero before moving"
+        @assert a.speed > 0 "Agent speed should be positive"
         move_agent!(a, model, model.dt)
+        @assert old_pos != a.pos "Agent position not updated properly"
         a.vel = [0.0, 0.0]
         a.orientation = mod2pi(a.orientation+π)-π
     end
