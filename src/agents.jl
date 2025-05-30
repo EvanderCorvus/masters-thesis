@@ -57,7 +57,7 @@ function model_step!(model)
         move_agent!(a, model, model.dt)
         @assert old_pos != a.pos "Agent position not updated properly"
         a.vel = [0.0, 0.0]
-        a.orientation = mod2pi(a.orientation) - π
+        a.orientation = mod2pi(a.orientation+π)-π
     end
     
     model.step_count += 1
@@ -186,7 +186,7 @@ function reset!(model)
     for a in allagents(model)
         move_agent!(a, model)
         a.vel = zeros(Float64, 2)
-        a.orientation = rand()*2π-π
+        a.orientation = rand()*2π - π
         a.speed = 1.0
     end
     model.episode_id += 1
