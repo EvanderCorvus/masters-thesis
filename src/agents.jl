@@ -10,6 +10,7 @@ include("pydata.jl")
     orientation::Float64 = rand() * 2π - π
     diameter::Float64
     speed::Float64 = 0.75
+    torque::Float64 = 0.0
 end
 
 @agent struct Leader(ContinuousAgent{2, Float64})
@@ -61,7 +62,6 @@ function agent_step!(agent, model, ::Leader)
     if act_flag
         crowdedness = zeros(Float64, 6)
         reward = 0.0
-        # TODO: add custom interaction range such that it needen't be the spacing of the env
         nns = Matrix{Float64}(undef, 2, 0)
         local_orientation = [agent.orientation]
 
@@ -109,8 +109,7 @@ function agent_step!(agent, model, ::Leader)
         else
             @info "Reward" Test=reward
         end
-        
-        if model.step_count > 1 && model.train_flag
+        if model.step_count > 1 && model.train_flag 
             @pycall agent.replay_buffer.add_transition(
                 agent.prev_obs, agent.prev_action, [agent.prev_reward], obs
             )::Nothing
@@ -163,7 +162,7 @@ function abp_interaction!(
         b.orientation = b.orientation + cohesion_torque_strength*rot_noise_std*Δθ
     end
 
-    d = norm(relative_vector) + eps() #maybe go back to 1e-6
+    d = norm(relative_vector) + eps()
     sigma = a.diameter
     if d < 2^(1/6)*sigma
         s_over_d = sigma / d

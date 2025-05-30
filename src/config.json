@@ -1,18 +1,17 @@
 {
     "n_followers": 64,
-    "n_leaders": 2,
+    "n_leaders": 4,
     "reward_type": "curv_exp",
     "reward_scale": 1.0,
     
     "env_size": 5.0,
     "env_spacing": 0.5,
-    "interaction_range": 0.25,
 
     "rotational_diffusion": 1.0,
     "characteristic_size": 1.0,
 
-    "cohesion_torque_strength": 75.0,
-    "alignment_torque_strength": 150.0,
+    "cohesion_torque_strength": 3.5,
+    "alignment_torque_strength": 7.0,
 
     "epsilon": 1.0,
     "sigma": 0.1,
