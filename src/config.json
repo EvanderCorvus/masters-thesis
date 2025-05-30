@@ -1,5 +1,5 @@
 {
-    "n_followers": 30,
+    "n_followers": 60,
     "n_leaders": 4,
     "reward_type": "curv_exp",
     "reward_scale": 1.0,
@@ -17,10 +17,10 @@
     "sigma": 0.1,
 
     "dt": 1e-4,
-    "n_steps": 1e2,
-    "n_episodes": 2,
+    "n_steps": 1e3,
+    "n_episodes": 4,
 
-    "test_steps": 1e2,
+    "test_steps": 1e3,
     "frame_rate": 12,
 
     "buffer_size": 1e3,
