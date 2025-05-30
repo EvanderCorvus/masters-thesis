@@ -9,7 +9,7 @@ include("pydata.jl")
 @agent struct Follower(ContinuousAgent{2, Float64})
     orientation::Float64 = rand() * 2π - π
     diameter::Float64
-    speed::Float64 = 1.0
+    speed::Float64 = 0.75
     torque::Float64 = 0.0
 end
 
