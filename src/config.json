@@ -10,8 +10,8 @@
     "rotational_diffusion": 1.0,
     "characteristic_size": 1.0,
 
-    "cohesion_torque_strength": 0.0,
-    "alignment_torque_strength": 0.0,
+    "cohesion_torque_strength": 3.5,
+    "alignment_torque_strength": 7.0,
 
     "epsilon": 1.0,
     "sigma": 0.1,

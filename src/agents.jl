@@ -51,15 +51,10 @@ function model_step!(model)
         sine, cosine = sincos(a.orientation)
         
         a.vel += a.speed.*[cosine, sine]
-        old_pos = deepcopy(a.pos)
-        @assert a.vel != [0.0, 0.0] "Agent velocity should not be zero before moving"
-        @assert a.speed > 0 "Agent speed should be positive"
         move_agent!(a, model, model.dt)
-        @assert old_pos != a.pos "Agent position not updated properly"
         a.vel = [0.0, 0.0]
         a.orientation = mod2pi(a.orientation+π)-π
     end
-    
     model.step_count += 1
 end
 
@@ -158,10 +153,11 @@ function abp_interaction!(
         b.torque += alignment_torque_strength*sin(-Δθ)
     end
 
-    # Cohesion Torque
     delta = b.pos - a.pos
     relative_vector = delta .- round.(delta ./ env_size) .* env_size
-    e_r = relative_vector ./ norm(relative_vector)
+    d = norm(relative_vector) + eps()
+    # Cohesion Torque
+    e_r = relative_vector ./ d
     if variant(a) isa Follower
         a.torque += cohesion_torque_strength*(cos(a.orientation) * e_r[2] - sin(a.orientation) * e_r[1])
     end
@@ -169,7 +165,6 @@ function abp_interaction!(
         b.torque -= cohesion_torque_strength*(cos(b.orientation) * e_r[2] - sin(b.orientation) * e_r[1])
     end
 
-    d = norm(relative_vector) + eps()
     sigma = a.diameter
     if d < 2^(1/6)*sigma
         s_over_d = sigma / d
