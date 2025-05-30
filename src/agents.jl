@@ -9,7 +9,7 @@ include("pydata.jl")
 @agent struct Follower(ContinuousAgent{2, Float64})
     orientation::Float64 = rand() * 2π - π
     diameter::Float64
-    speed::Float64 = 0.75
+    speed::Float64 = 1.0
     torque::Float64 = 0.0
 end
 
@@ -42,12 +42,21 @@ function model_step!(model)
         end
     end
     for a in allagents(model)
+        if variant(a) isa Follower
+            a.orientation += a.torque*model.dt
+            a.torque = 0.0
+        end
         a.orientation += model.rot_noise_std*randn()
         sine, cosine = sincos(a.orientation)
+        
         a.vel += a.speed.*[cosine, sine]
+        old_pos = deepcopy(a.pos)
+        @assert a.vel != [0.0, 0.0] "Agent velocity should not be zero before moving"
+        @assert a.speed > 0 "Agent speed should be positive"
         move_agent!(a, model, model.dt)
+        @assert old_pos != a.pos "Agent position not updated properly"
         a.vel = [0.0, 0.0]
-        a.orientation = a.orientation % 2π
+        a.orientation = mod2pi(a.orientation) - π
     end
     
     model.step_count += 1
@@ -86,7 +95,7 @@ function agent_step!(agent, model, ::Leader)
             agent.orientation = convert(Float64, action[1])
             agent.speed = convert(Float64, action[2])
         else
-            agent.orientation = rand() * 2π
+            agent.orientation = rand() * 2π - π
             agent.speed = 1.0
             action = [agent.orientation, agent.speed]
         end
@@ -140,26 +149,23 @@ function abp_interaction!(
     rot_noise_std::Float64, epsilon::Float64, env_size::Float64
     )
     # Alignment Torque
-    Δθ = mod2pi(b.orientation - a.orientation)-π
+    Δθ = b.orientation - a.orientation
     if variant(a) isa Follower
-        a.orientation = a.orientation + alignment_torque_strength*rot_noise_std*Δθ 
+        a.torque += alignment_torque_strength*sin(Δθ)
     end
     if variant(b) isa Follower
-        b.orientation = b.orientation - alignment_torque_strength*rot_noise_std*Δθ
+        b.torque += alignment_torque_strength*sin(-Δθ)
     end
 
     # Cohesion Torque
-    x, y = a.pos, b.pos
-    delta = y - x
+    delta = b.pos - a.pos
     relative_vector = delta .- round.(delta ./ env_size) .* env_size
-    θ = atan(relative_vector[2], relative_vector[1])
+    e_r = relative_vector ./ norm(relative_vector)
     if variant(a) isa Follower
-        Δθ = mod2pi(θ - a.orientation)-π
-        a.orientation = a.orientation + cohesion_torque_strength*rot_noise_std*Δθ
+        a.torque += cohesion_torque_strength*(cos(a.orientation) * e_r[2] - sin(a.orientation) * e_r[1])
     end
     if variant(b) isa Follower
-        Δθ = mod2pi(-θ - b.orientation)-π
-        b.orientation = b.orientation + cohesion_torque_strength*rot_noise_std*Δθ
+        b.torque -= cohesion_torque_strength*(cos(b.orientation) * e_r[2] - sin(b.orientation) * e_r[1])
     end
 
     d = norm(relative_vector) + eps()
@@ -179,7 +185,7 @@ function reset!(model)
     for a in allagents(model)
         move_agent!(a, model)
         a.vel = zeros(Float64, 2)
-        a.orientation = mod2pi(rand())-π
+        a.orientation = rand()*2π-π
         a.speed = 1.0
     end
     model.episode_id += 1
