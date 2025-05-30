@@ -6,6 +6,8 @@
     
     "env_size": 5.0,
     "interaction_range": 1.0,
+    "env_spacing": 0.5,
+    "vision_range": 1.0,
 
     "rotational_diffusion": 1.0,
     "characteristic_size": 1.0,

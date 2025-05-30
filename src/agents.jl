@@ -10,12 +10,14 @@ include("pydata.jl")
     orientation::Float64 = rand() * 2π - π
     diameter::Float64
     speed::Float64 = 0.75
+    torque::Float64 = 0.0
 end
 
 @agent struct Leader(ContinuousAgent{2, Float64})
     orientation::Float64 = rand() * 2π - π
     diameter::Float64
     speed::Float64 = 1.0
+    vision_range::Float64 = 1.0
     model::PyObject
     replay_buffer::PyObject
     prev_obs::Vector{Float64} = -1*ones(Float64, 6)
@@ -61,10 +63,8 @@ function agent_step!(agent, model, ::Leader)
     if act_flag
         crowdedness = zeros(Float64, 6)
         reward = 0.0
-        # TODO: add custom interaction range such that it needen't be the spacing of the env
         nns = Matrix{Float64}(undef, 2, 0)
-
-        for neighbor in nearby_agents(agent, model) 
+        for neighbor in nearby_agents(agent, model, agent.vision_range) 
             delta = neighbor.pos - agent.pos
             relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
             nns = hcat(nns, relative_vector)
@@ -187,6 +187,8 @@ function initialize_model(;
     n_followers::Int=64,
     leaders::Dict,
     interaction_range::Float64=1.0,
+    env_spacing::Float64=1.0,
+    vision_range::Float64=1.0,
     env_size::Float64=5.0,
     rot_noise_std::Float64=0.1,
     dt::Float64=5e-4,
@@ -197,7 +199,7 @@ function initialize_model(;
     train_flag::Bool=true,
     kwargs...,
     )
-    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=interaction_range)
+    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=env_spacing)
     properties = Dict(
         :interaction_range => interaction_range,
         :env_size => env_size,
@@ -232,6 +234,7 @@ function initialize_model(;
             model;
             diameter=sigma,
             vel=zeros(Float64, 2),
+            vision_range=vision_range,
             model = leader_model,
             replay_buffer = SingleAgentPrioritizedReplayBuffer(
                 kwargs[:buffer_size],
@@ -250,6 +253,7 @@ function initialize_model_only_followers(;
     n_followers::Int=64,
     interaction_range::Float64=1.0,
     env_size::Float64=5.0,
+    env_spacing::Float64=1.0,
     rot_noise_std::Float64=0.1,
     dt::Float64=5e-4,
     cohesion_torque_strength::Float64=1.0,
@@ -258,7 +262,7 @@ function initialize_model_only_followers(;
     sigma::Float64=0.5,
     kwargs...,
     )
-    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=interaction_range)
+    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=env_spacing)
     properties = Dict(
         :interaction_range => interaction_range,
         :env_size => env_size,
