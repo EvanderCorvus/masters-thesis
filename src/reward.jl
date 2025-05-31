@@ -23,7 +23,10 @@ function _get_reward_curvature(
     r = circle_fit(positions) + eps()
     proxy_k = 1 / r
 
-    reward = reward_function(proxy_k; kwargs...)
+    reward = reward_function(
+        proxy_k; 
+        desired_curvature = kwargs[:desired_curvature]
+    )
     return reward
 end
 
@@ -43,7 +46,7 @@ function generate_reward_func_dict(type::String)::Function
     return function_dict[type]
 end
 
-function curv_exp(k::Float64; desired_curvature::Float64=1.0)::Float64
+function curv_exp(k::Float64; desired_curvature::Float64=1.0, kwargs...)::Float64
     deviation = (1 - k/desired_curvature)^2
     exp_factor = exp(-deviation)
     return exp_factor

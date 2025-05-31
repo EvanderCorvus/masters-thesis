@@ -20,7 +20,7 @@ end
     vision_range::Float64 = 1.0
     model::PyObject
     replay_buffer::PyObject
-    prev_obs::Vector{Float64} = -1*ones(Float64, 6)
+    prev_obs::Vector{Float64} = -1*ones(Float64, 7)
     prev_action::Vector{Float64} = zeros(Float64, 2)
     prev_reward::Float64 = 0.0
     act_frequency::Int
@@ -85,7 +85,7 @@ function agent_step!(agent, model, ::Leader)
        
         # Compute Action
         mean_orientation = mean(local_orientation)
-        obs = vcat(mean_orientation, crowdedness)
+        obs = vcat(crowdedness, mean_orientation)
         if agent.step_count >= agent.batch_size || !model.train_flag
             action = @pycall agent.model.act(obs)::Vector{Float32}
             agent.orientation = convert(Float64, action[1])
@@ -107,6 +107,7 @@ function agent_step!(agent, model, ::Leader)
                 model.env_size,
                 model.reward_function,
                 model.reward_scale;
+                desired_curvature = model.desired_curvature,
             )
         end
         if model.train_flag
@@ -215,6 +216,7 @@ function initialize_model(;
         :epsilon => epsilon,
         :reward_function => generate_reward_func_dict(kwargs[:reward_type]),
         :reward_scale => kwargs[:reward_scale],
+        :desired_curvature => kwargs[:desired_curvature],
         :step_count => 0,
         :episode_id => 1,
         :train_flag => train_flag,
