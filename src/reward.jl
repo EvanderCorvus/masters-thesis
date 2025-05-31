@@ -18,7 +18,7 @@ function _get_reward_curvature(
         nns[j, :] -= center_of_mass
         distances[j] = norm(nns[j, :])
     end
-    # positions = vcat(nns, (-center_of_mass)')
+    positions = vcat(nns, ([-center_of_mass[1] -center_of_mass[2]]))
     distances[end] = norm(center_of_mass)
     r = circle_fit(positions) + eps()
     proxy_k = 1 / r
