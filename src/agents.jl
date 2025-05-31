@@ -78,7 +78,7 @@ function agent_step!(agent, model, ::Leader)
             
             d = norm(relative_vector) + eps()
             theta = atan(relative_vector[2], relative_vector[1])
-            theta = (theta + 2π) % (2π)
+            theta = mod2pi(theta + 2π)
             sector = Int(theta ÷ (π / 3))
             @inbounds crowdedness[sector + 1] += agent.diameter / d
         end
