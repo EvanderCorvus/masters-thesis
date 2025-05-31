@@ -20,21 +20,10 @@ function _get_reward_curvature(
     end
     # positions = vcat(nns, (-center_of_mass)')
     distances[end] = norm(center_of_mass)
-    # r = circle_fit(positions) + eps()
-    # proxy_k = 1 / r
-
-
-    # scatter = nns' * nns
-    # eigenvalues, _ = eigen(Symmetric(scatter))
-    # order = sortperm(eigenvalues, rev=true)
-    # eigenvalues = eigenvalues[order]
-    
-    # proxy_k = minimum(eigenvalues)/sum(eigenvalues)
-    
-    r = median(distances) + eps()
+    r = circle_fit(positions) + eps()
     proxy_k = 1 / r
-    # reward = reward_function(proxy_k; kwargs...)
-    reward = proxy_k
+
+    reward = reward_function(proxy_k; kwargs...)
     return reward
 end
 
@@ -187,12 +176,12 @@ function circle_fit(
     r0 = mean(sqrt.(sum(positions.^2, dims=2)))
 
     # Model: for each point, compute (x - x0)^2 + (y - y0)^2 - r^2
-    model(p, xy) = (xy[1] - p[1])^2 + (xy[2] - p[2])^2 - p[3]^2
+    model(xy, p) = (xy[:, 1] .- p[1]).^2 .+ (xy[:, 2] .- p[2]).^2 .- p[3]^2
 
     p0 = [x0, y0, r0]
-    # Fix: ensure xdata is a Vector{Vector{Float64}}, not a Vector{SubArray}
-    xdata = [vec(positions[i, :]) for i in 1:n]
-    fit = curve_fit(model, xdata, zeros(n), p0)
+    xy = hcat(positions[:, 1], positions[:, 2])
+    fit = curve_fit(model, xy, zeros(n), p0)
+
     x, y, r = fit.param
     return r
 end
