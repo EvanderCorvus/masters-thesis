@@ -1,4 +1,5 @@
 using Statistics
+using ArgParse
 function parse_hparams(config::Dict)
     config["rot_noise_std"] = sqrt(config["dt"]*config["characteristic_size"]*2*config["rotational_diffusion"])
     config["act_frequency"] = ceil(Int64, config["sigma"]/config["dt"])
@@ -69,4 +70,15 @@ function calculate_agent_size(particle_diameter, env_size, video_resolution=(800
     agent_size = max(agent_size, 1.0)
     
     return round(Int, agent_size)
+end
+
+function parse_commandline()
+    s = ArgParseSettings()
+    @add_arg_table! s begin
+        "--reward_type", "-r"
+            help = "Type of reward"
+            arg_type = String
+            default = nothing
+    end
+    return parse_args(s)
 end
