@@ -44,7 +44,7 @@ function model_step!(model)
     end
     for a in allagents(model)
         if variant(a) isa Follower
-            a.orientation += a.torque*model.dt
+            a.orientation += model.rotational_diffusion*a.torque*model.dt
             a.torque = 0.0
         end
         a.orientation += model.rot_noise_std*randn()
@@ -197,6 +197,7 @@ function initialize_model(;
     vision_range::Float64=1.0,
     env_size::Float64=5.0,
     rot_noise_std::Float64=0.1,
+    rotational_diffusion::Float64=1.0,
     dt::Float64=5e-4,
     cohesion_torque_strength::Float64=1.0,
     alignment_torque_strength::Float64=1.0,
@@ -210,6 +211,7 @@ function initialize_model(;
         :interaction_range => interaction_range,
         :env_size => env_size,
         :rot_noise_std => rot_noise_std,
+        :rotational_diffusion => rotational_diffusion
         :dt => dt,
         :cohesion_torque_strength => cohesion_torque_strength,
         :alignment_torque_strength => alignment_torque_strength,
@@ -262,6 +264,7 @@ function initialize_model_only_followers(;
     env_size::Float64=5.0,
     env_spacing::Float64=1.0,
     rot_noise_std::Float64=0.1,
+    rotational_diffusion::Float64=1.0,
     dt::Float64=5e-4,
     cohesion_torque_strength::Float64=1.0,
     alignment_torque_strength::Float64=1.0,
@@ -274,6 +277,7 @@ function initialize_model_only_followers(;
         :interaction_range => interaction_range,
         :env_size => env_size,
         :rot_noise_std => rot_noise_std,
+        :rotational_diffusion => rotational_diffusion,
         :dt => dt,
         :cohesion_torque_strength => cohesion_torque_strength,
         :alignment_torque_strength => alignment_torque_strength,
