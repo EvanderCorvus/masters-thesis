@@ -44,6 +44,7 @@ function model_step!(model)
     end
     for a in allagents(model)
         if variant(a) isa Follower
+            # TODO: Probably needs to be multiplied by characteristic size (reduced units!)
             a.orientation += model.rotational_diffusion*a.torque*model.dt
             a.torque = 0.0
         end
@@ -211,7 +212,7 @@ function initialize_model(;
         :interaction_range => interaction_range,
         :env_size => env_size,
         :rot_noise_std => rot_noise_std,
-        :rotational_diffusion => rotational_diffusion
+        :rotational_diffusion => rotational_diffusion,
         :dt => dt,
         :cohesion_torque_strength => cohesion_torque_strength,
         :alignment_torque_strength => alignment_torque_strength,

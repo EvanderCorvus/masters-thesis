@@ -30,18 +30,25 @@ function _get_reward_curvature(
     return reward
 end
 
-function generate_reward_func_dict(type::String)::Function
+function generate_reward_func(
+    type::String
+    )::Function
     function_dict = Dict(
         "sine" => custom_sin,
         "cosine" => custom_cos,
         "harmonic_cos_exp" => harmonic_cos_exp,
         "harmonic_sin_exp" => harmonic_sin_exp,
-        "harmonic_sin_exp2" => harmonic_sin_exp2,
-        "sin_exp4" => sin_exp4,
-        "cos_exp4" => cos_exp4,
-        "sin_exp" => sin_exp,
-        "cos_exp" => cos_exp,
+        "sin_exp_prod" => sin_exp_prod,
+        "cos_exp_prod" => cos_exp_prod,
+        "sin2_exp_prod" => sin2_exp_prod,
+        "cos2_exp_prod" => cos2_exp_prod,
+        "sin_exp_sum" => sin_exp_sum,
+        "cos_exp_sum" => cos_exp_sum,
         "curv_exp" => curv_exp,
+        "curv_lorentz" => curv_lorentz,
+        "sin_lorentz_sum" => sin_lorentz_sum,
+        "sin2_lorentz_sum" => sin2_lorentz_sum,
+        "sin2_lorentz_prod" => sin2_lorentz_prod,
     )
     return function_dict[type]
 end
@@ -52,12 +59,20 @@ function curv_exp(k::Float64; desired_curvature::Float64=1.0, kwargs...)::Float6
     return exp_factor
 end
 
+function curv_lorentz(k::Float64; desired_curvature::Float64=1.0, kwargs...)::Float64
+    deviation = (1 - k/desired_curvature)^2
+    shape_factor = 1/(1 + deviation)
+    return shape_factor
+end
+
 function custom_sin(;
-    phi::Float64)
+    phi::Float64,
+    kwargs...)
     return sin(phi)
 end
 function custom_cos(;
-    phi::Float64)
+    phi::Float64,
+    kwargs...)
     return cos(phi)
 end
 
@@ -69,8 +84,8 @@ function harmonic_cos_exp(;
     decay_factor::Float64,
     )::Float64
 
-    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))
-    exp_factor = exp(-decay_factor*ev_factor_deviation^2)
+    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))^2
+    exp_factor = exp(-decay_factor*ev_factor_deviation)
     cos2 = cos(phi)^2
     product = exp_factor*cos2
     sum = exp_factor + cos2 + 1e-8
@@ -85,15 +100,15 @@ function harmonic_sin_exp(;
     decay_factor::Float64,
     )::Float64
 
-    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))
-    exp_factor = exp(-decay_factor*ev_factor_deviation^2)
+    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))^2
+    exp_factor = exp(-decay_factor*ev_factor_deviation)
     sin2 = sin(phi)^2
     product = exp_factor*sin2
     sum = exp_factor + sin2 + 1e-8
     return 2*product/sum
 end
 
-function harmonic_sin_exp2(;
+function sin2_exp_prod(;
     phi::Float64,
     lambda1::Float64,
     lambda2::Float64,
@@ -101,45 +116,46 @@ function harmonic_sin_exp2(;
     decay_factor::Float64,
     )::Float64
 
-    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))
-    exp_factor = exp(-decay_factor*ev_factor_deviation^2)
-    sinus = sin(phi)
-    product = exp_factor*sinus
-    sum = abs(exp_factor + sinus) + 1e-8
-    return 2*product/sum
-end
-
-function sin_exp4(;
-    phi::Float64,
-    lambda1::Float64,
-    lambda2::Float64,
-    ev_factor::Float64,
-    decay_factor::Float64,
-    )::Float64
-
-    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))
-    exp_factor = exp(-decay_factor*ev_factor_deviation^2)
-    sinus = sin(phi)
-    
-    return exp_factor*sinus
-end
-
-function sin_exp(;
-    phi::Float64,
-    lambda1::Float64,
-    lambda2::Float64,
-    ev_factor::Float64,
-    decay_factor::Float64,
-    )::Float64
-
-    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))
-    exp_factor = exp(-decay_factor*ev_factor_deviation^2)
+    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))^2
+    exp_factor = exp(-decay_factor*ev_factor_deviation)
     sin2= sin(phi)^2
     
     return exp_factor*sin2
 end
 
-function cos_exp(;
+function sin_exp_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+    )::Float64
+
+    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))^2
+    exp_factor = exp(-decay_factor*ev_factor_deviation)
+    sinus= sin(phi)
+    
+    return exp_factor + sinus
+end
+
+
+function sin_exp_prod(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+    )::Float64
+
+    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))^2
+    exp_factor = exp(-decay_factor*ev_factor_deviation)
+    sinus = sin(phi)
+    
+    return exp_factor*sinus
+end
+
+
+function cos2_exp_prod(;
     phi::Float64,
     lambda1::Float64,
     lambda2::Float64,
@@ -154,7 +170,22 @@ function cos_exp(;
     return exp_factor*cos2
 end
 
-function cos_exp4(;
+function cos_exp_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+    )::Float64
+
+    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))
+    exp_factor = exp(-decay_factor*ev_factor_deviation^2)
+    cosinus = cos(phi)
+    
+    return exp_factor + cosinus
+end
+
+function cos_exp_prod(;
     phi::Float64,
     lambda1::Float64,
     lambda2::Float64,
@@ -169,6 +200,58 @@ function cos_exp4(;
     return exp_factor*cosine
 end
 
+function curv_exp(r::Float64; desired_curvature::Float64)
+    r += eps()
+    k = 1/r
+    deviation = (1 - k/desired_curvature)^2
+    exp_factor = exp(-deviation)
+    return exp_factor
+end
+
+function sin_lorentz_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+    )::Float64
+
+    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))^2
+    shape_factor = 1/(1 + ev_factor_deviation)
+    sinus = sin(phi)
+    
+    return shape_factor + sinus
+end
+
+function sin2_lorentz_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+    )::Float64
+
+    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))^2
+    shape_factor = 1/(1 + ev_factor_deviation)
+    sin2 = sin(phi)^2
+    
+    return shape_factor + sin2
+end
+
+function sin2_lorentz_prod(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+    )::Float64
+
+    ev_factor_deviation = (1 - lambda1/(ev_factor*lambda2))^2
+    shape_factor = 1/(1 + ev_factor_deviation)
+    sin2 = sin(phi)^2
+    
+    return shape_factor*sin2
+end
 function circle_fit(
     positions::Matrix{Float64},
     )::Float64
