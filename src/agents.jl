@@ -217,7 +217,7 @@ function initialize_model(;
         :cohesion_torque_strength => cohesion_torque_strength,
         :alignment_torque_strength => alignment_torque_strength,
         :epsilon => epsilon,
-        :reward_function => generate_reward_func_dict(kwargs[:reward_type]),
+        :reward_function => generate_reward_func(kwargs[:reward_type]),
         :reward_scale => kwargs[:reward_scale],
         :desired_curvature => kwargs[:desired_curvature],
         :step_count => 0,

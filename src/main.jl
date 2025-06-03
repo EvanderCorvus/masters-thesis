@@ -16,7 +16,7 @@ DotEnv.load!(ENV["DOTENV_PATH"])
 experiments_path = ENV["exp_path"]
 tmp_path = ENV["tmp_path"]
 hparam_path = ENV["hparam_path"]
-args = parse_args()
+args = parse_commandline()
 
 config = JSON.parsefile(hparam_path)
 config = parse_hparams(config)
