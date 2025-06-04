@@ -2,7 +2,9 @@ using Statistics
 using ArgParse
 function parse_hparams(config::Dict)
     config["rot_noise_std"] = sqrt(config["dt"]*config["characteristic_size"]*2*config["rotational_diffusion"])
-    config["act_frequency"] = ceil(Int64, 1/(config["rotational_diffusion"]*config["dt"]))
+    rho = (config["n_leaders"]+config["n_follpiowers"])*π*(config["sigma"]^2)/config["env_size"]^2
+
+    config["act_frequency"] = ceil(Int64, rho*π*config["vision_range"]^2/(config["rotational_diffusion"]*config["dt"]))
     config["interaction_range"] = 4*2^(1/6) * config["sigma"]
     
     @info "Dynamical Arguments" act_frequency = config["act_frequency"] rot_noise_std = config["rot_noise_std"] interaction_range = config["interaction_range"]
