@@ -1,26 +1,26 @@
 using Statistics
 using ArgParse
 function parse_hparams(config::Dict)
-    config["rot_noise_std"] = sqrt(config["dt"]*config["characteristic_size"]*2*config["rotational_diffusion"])
-    rho = (config["n_leaders"]+config["n_followers"])*π*(config["sigma"]/2)^2/config["env_size"]^2
+    config["rot_noise_std"] = sqrt(config["dt"] * config["characteristic_size"] * 2 * config["rotational_diffusion"])
+    rho = (config["n_leaders"] + config["n_followers"]) * π * (config["sigma"] / 2)^2 / config["env_size"]^2
 
-    config["act_frequency"] = ceil(Int64, rho*π*config["vision_range"]^2/(config["rotational_diffusion"]*config["dt"]))
-    config["interaction_range"] = 4*2^(1/6) * config["sigma"]
-    
+    config["act_frequency"] = ceil(Int64, rho * π * config["vision_range"]^2 / (config["rotational_diffusion"] * config["dt"]))
+    config["interaction_range"] = 4 * 2^(1 / 6) * config["sigma"]
+
     @info "Dynamical Arguments" act_frequency = config["act_frequency"] rot_noise_std = config["rot_noise_std"] interaction_range = config["interaction_range"]
     return Dict(Symbol(k) => v for (k, v) in config)
 end
 
 function center_of_mass_PBC(
-    states::Matrix{Float64}, 
+    states::Matrix{Float64},
     env_size::Float64
-    )::Vector{Float64}
-    
+)::Vector{Float64}
+
     thetas = (2π / env_size) .* states
     center_of_mass = Vector{Float64}(undef, 2)
-    
+
     for i in eachindex(center_of_mass)
-        col = @view thetas[:, i] 
+        col = @view thetas[:, i]
         xi = mean(cos, col)
         zeta = mean(sin, col)
         phi = atan(-zeta, -xi) + π
@@ -34,7 +34,7 @@ function count_directories(directory_path::String)::Int
     if !isdir(directory_path)
         throw(ArgumentError("The path '$directory_path' does not exist or is not a directory."))
     end
-    
+
     # Count the number of directories
     return count(isdir, readdir(directory_path, join=true))
 end
@@ -53,24 +53,24 @@ function calculate_agent_size(particle_diameter, env_size, video_resolution=(800
     else
         error("env_size must be a number (for square) or tuple (width, height)")
     end
-    
+
     # Get video dimensions
     video_width, video_height = video_resolution
-    
+
     # Calculate pixels per unit in each dimension
     pixels_per_unit_x = video_width / env_width
     pixels_per_unit_y = video_height / env_height
-    
+
     # Use the smaller ratio to ensure particles fit properly in both dimensions
     pixels_per_unit = min(pixels_per_unit_x, pixels_per_unit_y)
-    
+
     # Calculate agent size in pixels
     # The particle diameter in axis units × pixels per unit × scale factor
     agent_size = particle_diameter * pixels_per_unit * scale_factor
-    
+
     # Ensure minimum size for visibility
     agent_size = max(agent_size, 1.0)
-    
+
     return round(Int, agent_size)
 end
 
@@ -78,9 +78,14 @@ function parse_commandline()
     s = ArgParseSettings()
     @add_arg_table! s begin
         "--reward_type", "-r"
-            help = "Type of reward"
-            arg_type = String
-            default = nothing
+        help = "Type of reward"
+        arg_type = String
+        default = nothing
     end
     return parse_args(s)
 end
+
+function agent_color(agent)
+    return variant(agent) isa Leader ? "#e7421f" : "#247bea"
+end
+

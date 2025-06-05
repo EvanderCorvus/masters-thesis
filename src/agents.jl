@@ -6,21 +6,21 @@ include("reward.jl")
 include("utils.jl")
 include("pydata.jl")
 
-@agent struct Follower(ContinuousAgent{2, Float64})
+@agent struct Follower(ContinuousAgent{2,Float64})
     orientation::Float64 = rand() * 2π - π
     diameter::Float64
     speed::Float64 = 1.0
     torque::Float64 = 0.0
 end
 
-@agent struct Leader(ContinuousAgent{2, Float64})
+@agent struct Leader(ContinuousAgent{2,Float64})
     orientation::Float64 = rand() * 2π - π
     diameter::Float64
     speed::Float64 = 1.0
     vision_range::Float64 = 1.0
     model::PyObject
     replay_buffer::PyObject
-    prev_obs::Vector{Float64} = -1*ones(Float64, 7)
+    prev_obs::Vector{Float64} = -1 * ones(Float64, 7)
     prev_action::Vector{Float64} = zeros(Float64, 2)
     prev_reward::Float64 = 0.0
     act_frequency::Int
@@ -45,16 +45,16 @@ function model_step!(model)
     for a in allagents(model)
         if variant(a) isa Follower
             # TODO: Probably needs to be multiplied by characteristic size (reduced units!)
-            a.orientation += model.rotational_diffusion*a.torque*model.dt
+            a.orientation += model.rotational_diffusion * a.torque * model.dt
             a.torque = 0.0
         end
-        a.orientation += model.rot_noise_std*randn()
+        a.orientation += model.rot_noise_std * randn()
         sine, cosine = sincos(a.orientation)
-        
-        a.vel += a.speed.*[cosine, sine]
+
+        a.vel += a.speed .* [cosine, sine]
         move_agent!(a, model, model.dt)
         a.vel = [0.0, 0.0]
-        a.orientation = mod2pi(a.orientation+π)-π
+        a.orientation = mod2pi(a.orientation + π) - π
     end
     model.step_count += 1
 end
@@ -71,19 +71,19 @@ function agent_step!(agent, model, ::Leader)
         nns = Matrix{Float64}(undef, 2, 0)
         local_orientation = [agent.orientation]
 
-        for neighbor in nearby_agents(agent, model, agent.vision_range) 
+        for neighbor in nearby_agents(agent, model, agent.vision_range)
             delta = neighbor.pos - agent.pos
             relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
             nns = hcat(nns, relative_vector)
             local_orientation = vcat(local_orientation, neighbor.orientation)
-            
+
             d = norm(relative_vector) + eps()
             theta = atan(relative_vector[2], relative_vector[1])
             theta = mod2pi(theta + 2π)
             sector = Int(theta ÷ (π / 3))
-            @inbounds crowdedness[sector + 1] += agent.diameter / d
+            @inbounds crowdedness[sector+1] += agent.diameter / d
         end
-       
+
         # Compute Action
         mean_orientation = mean(local_orientation)
         obs = vcat(crowdedness, mean_orientation)
@@ -108,15 +108,15 @@ function agent_step!(agent, model, ::Leader)
                 model.env_size,
                 model.reward_function,
                 model.reward_scale;
-                desired_curvature = model.desired_curvature,
+                desired_curvature=model.desired_curvature,
             )
         end
         if model.train_flag
-            @info "Reward" Train=reward
+            @info "Reward" Train = reward
         else
-            @info "Reward" Test=reward
+            @info "Reward" Test = reward
         end
-        if model.step_count > 1 && model.train_flag 
+        if model.step_count > 1 && model.train_flag
             @pycall agent.replay_buffer.add_transition(
                 agent.prev_obs, agent.prev_action, [agent.prev_reward], obs
             )::Nothing
@@ -127,14 +127,14 @@ function agent_step!(agent, model, ::Leader)
             agent.prev_reward = reward
         end
         agent.step_count += 1
-    
+
         if agent.step_count >= agent.batch_size && model.train_flag
-            data, info = @pycall agent.replay_buffer.sample(return_info=true)::Tuple{PyObject, Dict{String, Any}}
-            loss_actor, loss_critic, entropy, entropy_coeff, td_error = @pycall agent.model.update(data)::Tuple{Float64, Float64, Float64, Float64, PyObject}
+            data, info = @pycall agent.replay_buffer.sample(return_info=true)::Tuple{PyObject,Dict{String,Any}}
+            loss_actor, loss_critic, entropy, entropy_coeff, td_error = @pycall agent.model.update(data)::Tuple{Float64,Float64,Float64,Float64,PyObject}
             @pycall agent.replay_buffer.update_priority(info["index"], td_error)::Nothing
-            
-            @info "Loss" Actor = loss_actor Critic = loss_critic log_step_increment=0
-            @info "Entropy" Entropy = entropy Temperature = entropy_coeff log_step_increment=0
+
+            @info "Loss" Actor = loss_actor Critic = loss_critic log_step_increment = 0
+            @info "Entropy" Entropy = entropy Temperature = entropy_coeff log_step_increment = 0
         end
     end
 end
@@ -143,16 +143,16 @@ function agent_step!(agent, model, ::Follower)
 end
 
 function abp_interaction!(
-    a::ABP, b::ABP, alignment_torque_strength::Float64, cohesion_torque_strength::Float64, 
+    a::ABP, b::ABP, alignment_torque_strength::Float64, cohesion_torque_strength::Float64,
     rot_noise_std::Float64, epsilon::Float64, env_size::Float64
-    )
+)
     # Alignment Torque
     Δθ = b.orientation - a.orientation
     if variant(a) isa Follower
-        a.torque += alignment_torque_strength*sin(Δθ)
+        a.torque += alignment_torque_strength * sin(Δθ)
     end
     if variant(b) isa Follower
-        b.torque += alignment_torque_strength*sin(-Δθ)
+        b.torque += alignment_torque_strength * sin(-Δθ)
     end
 
     delta = b.pos - a.pos
@@ -161,19 +161,19 @@ function abp_interaction!(
     # Cohesion Torque
     e_r = relative_vector ./ d
     if variant(a) isa Follower
-        a.torque += cohesion_torque_strength*(cos(a.orientation) * e_r[2] - sin(a.orientation) * e_r[1])
+        a.torque += cohesion_torque_strength * (cos(a.orientation) * e_r[2] - sin(a.orientation) * e_r[1])
     end
     if variant(b) isa Follower
-        b.torque -= cohesion_torque_strength*(cos(b.orientation) * e_r[2] - sin(b.orientation) * e_r[1])
+        b.torque -= cohesion_torque_strength * (cos(b.orientation) * e_r[2] - sin(b.orientation) * e_r[1])
     end
 
     sigma = a.diameter
-    if d < 2^(1/6)*sigma
+    if d < 2^(1 / 6) * sigma
         s_over_d = sigma / d
         s_over_d_p8 = s_over_d^8
         s_over_d_p14 = s_over_d^14
-        
-        F = 48 * epsilon * (s_over_d_p14 - 0.5*s_over_d_p8) * relative_vector
+
+        F = 48 * epsilon * (s_over_d_p14 - 0.5 * s_over_d_p8) * relative_vector
         return F
     end
     return nothing
@@ -183,7 +183,7 @@ function reset!(model)
     for a in allagents(model)
         move_agent!(a, model)
         a.vel = zeros(Float64, 2)
-        a.orientation = rand()*2π - π
+        a.orientation = rand() * 2π - π
         a.speed = 1.0
     end
     model.episode_id += 1
@@ -206,7 +206,7 @@ function initialize_model(;
     sigma::Float64=0.5,
     train_flag::Bool=true,
     kwargs...,
-    )
+)
     space = ContinuousSpace((env_size, env_size); periodic=true, spacing=env_spacing)
     properties = Dict(
         :interaction_range => interaction_range,
@@ -245,15 +245,15 @@ function initialize_model(;
             diameter=sigma,
             vel=zeros(Float64, 2),
             vision_range=vision_range,
-            model = leader_model,
-            replay_buffer = SingleAgentPrioritizedReplayBuffer(
+            model=leader_model,
+            replay_buffer=SingleAgentPrioritizedReplayBuffer(
                 kwargs[:buffer_size],
                 kwargs[:batch_size],
                 kwargs[:alpha],
                 kwargs[:beta],
             ),
-            act_frequency = kwargs[:act_frequency],
-            batch_size = kwargs[:batch_size],
+            act_frequency=kwargs[:act_frequency],
+            batch_size=kwargs[:batch_size],
         )
     end
     return model
@@ -272,7 +272,7 @@ function initialize_model_only_followers(;
     epsilon::Float64=1.0,
     sigma::Float64=0.5,
     kwargs...,
-    )
+)
     space = ContinuousSpace((env_size, env_size); periodic=true, spacing=env_spacing)
     properties = Dict(
         :interaction_range => interaction_range,
@@ -301,3 +301,64 @@ function initialize_model_only_followers(;
     end
     return model
 end
+
+function initialize_model_only_leaders(;
+    leaders::Dict,
+    interaction_range::Float64=1.0,
+    env_size::Float64=5.0,
+    env_spacing::Float64=1.0,
+    vision_range::Float64=1.0,
+    rot_noise_std::Float64=0.1,
+    rotational_diffusion::Float64=1.0,
+    dt::Float64=5e-4,
+    cohesion_torque_strength::Float64=1.0,
+    alignment_torque_strength::Float64=1.0,
+    epsilon::Float64=1.0,
+    sigma::Float64=0.5,
+    train_flag::Bool=true,
+    kwargs...,
+)
+    space = ContinuousSpace((env_size, env_size); periodic=true, spacing=env_spacing)
+    properties = Dict(
+        :interaction_range => interaction_range,
+        :env_size => env_size,
+        :rot_noise_std => rot_noise_std,
+        :rotational_diffusion => rotational_diffusion,
+        :dt => dt,
+        :cohesion_torque_strength => cohesion_torque_strength,
+        :alignment_torque_strength => alignment_torque_strength,
+        :epsilon => epsilon,
+        :reward_function => generate_reward_func(kwargs[:reward_type]),
+        :reward_scale => kwargs[:reward_scale],
+        :desired_curvature => kwargs[:desired_curvature],
+        :step_count => 0,
+        :episode_id => 1,
+        :train_flag => train_flag,
+    )
+    model = StandardABM(
+        ABP, space;
+        agent_step!,
+        model_step!,
+        properties=properties
+    )
+    for (i, leader_model) in pairs(leaders)
+        add_agent!(
+            ABP ∘ Leader,
+            model;
+            diameter=sigma,
+            vel=zeros(Float64, 2),
+            vision_range=vision_range,
+            model=leader_model,
+            replay_buffer=SingleAgentPrioritizedReplayBuffer(
+                kwargs[:buffer_size],
+                kwargs[:batch_size],
+                kwargs[:alpha],
+                kwargs[:beta],
+            ),
+            act_frequency=kwargs[:act_frequency],
+            batch_size=kwargs[:batch_size],
+        )
+    end
+    return model
+end
+
