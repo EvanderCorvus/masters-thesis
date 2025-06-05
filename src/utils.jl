@@ -2,7 +2,7 @@ using Statistics
 using ArgParse
 function parse_hparams(config::Dict)
     config["rot_noise_std"] = sqrt(config["dt"]*config["characteristic_size"]*2*config["rotational_diffusion"])
-    rho = (config["n_leaders"]+config["n_followers"])*π*(config["sigma"]^2)/config["env_size"]^2
+    rho = (config["n_leaders"]+config["n_followers"])*π*(config["sigma"]/2)^2/config["env_size"]^2
 
     config["act_frequency"] = ceil(Int64, rho*π*config["vision_range"]^2/(config["rotational_diffusion"]*config["dt"]))
     config["interaction_range"] = 4*2^(1/6) * config["sigma"]
