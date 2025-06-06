@@ -50,7 +50,7 @@ for _ in 1:config[:n_episodes]
   end
 end
 
-model = initialize_model(; leaders=leaders, train_flag=false, config...)
+model = initialize_model_only_leaders(; leaders=leaders, train_flag=false, config...)
 abmvideo(
   log_path * "ABM.mp4", model;
   agent_marker=:circle,
