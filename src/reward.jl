@@ -57,7 +57,7 @@ function _get_reward_moment_of_inertia(
     reward_function::Function,
     reward_scale::Float64;
     kwargs...
-)::Array{Float64,2}
+)::Float64
     n_neighbors = size(nns, 1)
     # Check if Agent is isolated
     if n_neighbors < 2

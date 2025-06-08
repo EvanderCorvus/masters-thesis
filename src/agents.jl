@@ -111,7 +111,6 @@ function agent_step!(agent, model, ::Leader)
                     desired_curvature=model.desired_curvature,
                 )
             elseif model.reward_type == "moment_of_inertia"
-                dist = norm.(eachcol(nns))
                 reward = _get_reward_moment_of_inertia(
                     nns,
                     agent.orientation,
