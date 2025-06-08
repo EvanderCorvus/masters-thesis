@@ -143,13 +143,13 @@ function custom_cos(;
     return cos(phi)
 end
 
-function curv_exp(k::Float64; desired_curvature::Float64=1.0, kwargs...)::Float64
+function curv_exp(k::Float64; desired_curvature::Float64, kwargs...)::Float64
     deviation = (1 - k / desired_curvature)^2
     exp_factor = exp(-deviation)
     return exp_factor
 end
 
-function curv_lorentz(k::Float64; desired_curvature::Float64=1.0, kwargs...)::Float64
+function curv_lorentz(k::Float64; desired_curvature::Float64, kwargs...)::Float64
     deviation = (1 - k / desired_curvature)^2
     shape_factor = 1 / (1 + deviation)
     return shape_factor
