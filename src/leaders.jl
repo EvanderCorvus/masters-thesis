@@ -20,7 +20,11 @@ hparam_path = ENV["hparam_path"]
 config = JSON.parsefile(hparam_path)
 config = parse_hparams(config)
 
-log_path = experiments_path * "juliaagents/leaders/"
+log_path = experiments_path * "juliaagents/leaders/" * config[:reward_type]*"/"
+if !isdir(log_path)
+  mkdir(log_path)
+end
+log_path = log_path * string(config[:reward_subtype]) * "/"
 if !isdir(log_path)
   mkdir(log_path)
 end

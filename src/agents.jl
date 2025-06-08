@@ -101,8 +101,7 @@ function agent_step!(agent, model, ::Leader)
         if isempty(nns)
             reward = -0.5 * model.reward_scale
         else
-            n_neighbors = size(nns, 2)
-            nns = reshape(nns, n_neighbors, 2)
+            nns = collect(transpose(nns))
             if model.reward_type == "curvature"
                 reward = _get_reward_curvature(
                     nns,
@@ -112,13 +111,14 @@ function agent_step!(agent, model, ::Leader)
                     desired_curvature=model.desired_curvature,
                 )
             elseif model.reward_type == "moment_of_inertia"
-                dist = norm.(nns, dims=2)
+                dist = norm.(eachcol(nns))
                 reward = _get_reward_moment_of_inertia(
                     nns,
                     agent.orientation,
                     model.env_size,
                     model.reward_function,
                     model.reward_scale;
+                    ev_factor = model.ev_factor,
                 )
             else
                 error("Unknown reward type: $(model.reward_type)")
@@ -234,6 +234,7 @@ function initialize_model(;
         :reward_function => generate_reward_func(kwargs[:reward_subtype]),
         :reward_scale => kwargs[:reward_scale],
         :desired_curvature => kwargs[:desired_curvature],
+        :ev_factor => kwargs[:ev_factor],
         :step_count => 0,
         :episode_id => 1,
         :train_flag => train_flag,
@@ -346,6 +347,7 @@ function initialize_model_only_leaders(;
         :reward_function => generate_reward_func(kwargs[:reward_subtype]),
         :reward_scale => kwargs[:reward_scale],
         :desired_curvature => kwargs[:desired_curvature],
+        :ev_factor => kwargs[:ev_factor],
         :step_count => 0,
         :episode_id => 1,
         :train_flag => train_flag,
