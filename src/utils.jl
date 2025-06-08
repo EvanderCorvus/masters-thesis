@@ -81,6 +81,12 @@ function parse_commandline()
         help = "Type of reward"
         arg_type = String
         default = nothing
+
+        "--reward_subtype", "-s"
+        help = "Subtype of reward"
+        arg_type = String
+        default = nothing
+
     end
     return parse_args(s)
 end

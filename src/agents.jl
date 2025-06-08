@@ -103,13 +103,26 @@ function agent_step!(agent, model, ::Leader)
         else
             n_neighbors = size(nns, 2)
             nns = reshape(nns, n_neighbors, 2)
-            reward = _get_reward_curvature(
-                nns,
-                model.env_size,
-                model.reward_function,
-                model.reward_scale;
-                desired_curvature=model.desired_curvature,
-            )
+            if model.reward_type == "curvature"
+                reward = _get_reward_curvature(
+                    nns,
+                    model.env_size,
+                    model.reward_function,
+                    model.reward_scale;
+                    desired_curvature=model.desired_curvature,
+                )
+            elseif model.reward_type == "moment_of_inertia"
+                dist = norm.(nns, dims=2)
+                reward = _get_reward_moment_of_inertia(
+                    nns,
+                    agent.orientation,
+                    model.env_size,
+                    model.reward_function,
+                    model.reward_scale;
+                )
+            else
+                error("Unknown reward type: $(model.reward_type)")
+            end
         end
         if model.train_flag
             @info "Reward" Train = reward
@@ -217,7 +230,8 @@ function initialize_model(;
         :cohesion_torque_strength => cohesion_torque_strength,
         :alignment_torque_strength => alignment_torque_strength,
         :epsilon => epsilon,
-        :reward_function => generate_reward_func(kwargs[:reward_type]),
+        :reward_type => kwargs[:reward_type],
+        :reward_function => generate_reward_func(kwargs[:reward_subtype]),
         :reward_scale => kwargs[:reward_scale],
         :desired_curvature => kwargs[:desired_curvature],
         :step_count => 0,
@@ -328,7 +342,8 @@ function initialize_model_only_leaders(;
         :cohesion_torque_strength => cohesion_torque_strength,
         :alignment_torque_strength => alignment_torque_strength,
         :epsilon => epsilon,
-        :reward_function => generate_reward_func(kwargs[:reward_type]),
+        :reward_type => kwargs[:reward_type],
+        :reward_function => generate_reward_func(kwargs[:reward_subtype]),
         :reward_scale => kwargs[:reward_scale],
         :desired_curvature => kwargs[:desired_curvature],
         :step_count => 0,

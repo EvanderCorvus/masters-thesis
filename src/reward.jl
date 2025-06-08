@@ -1,19 +1,39 @@
 using Statistics
 using LsqFit
 
+
+function init_reward_function(
+    reward_type::String,
+    reward_subtype::String,
+)
+    reward_function = generate_reward_func(reward_subtype)
+    if reward_type == "curvature"
+        return (nns, env_size, reward_scale; kwargs...) -> _get_reward_curvature(
+            nns, env_size, reward_function, reward_scale; kwargs...
+        )
+    elseif reward_type == "moment_of_inertia"
+        return (nns, dist, vision_range, orientation, env_size, reward_scale; kwargs...) -> _get_reward_moment_of_inertia(
+            nns, orientation, env_size, reward_function, reward_scale; kwargs...
+        )
+    else
+        error("Unknown reward subtype: $reward_subtype")
+    end
+end
+
+
 function _get_reward_curvature(
     nns::Matrix{Float64},
     env_size::Float64,
     reward_function::Function,
     reward_scale::Float64;
     kwargs...
-    )::Float64
+)::Float64
 
     center_of_mass = center_of_mass_PBC(nns, env_size)
     n_neighbors = size(nns, 1)
     @assert n_neighbors > 0
-    
-    distances = Array{Float64}(undef, n_neighbors+1)
+
+    distances = Array{Float64}(undef, n_neighbors + 1)
     @inbounds @simd for j in 1:n_neighbors
         nns[j, :] -= center_of_mass
         distances[j] = norm(nns[j, :])
@@ -23,45 +43,299 @@ function _get_reward_curvature(
     proxy_k = 1 / r
 
     reward = reward_function(
-        proxy_k; 
-        desired_curvature = kwargs[:desired_curvature]
+        proxy_k;
+        desired_curvature=kwargs[:desired_curvature]
     )
     return reward
 end
 
+
+function _get_reward_moment_of_inertia(
+    nns::Array{Float64,2},
+    orientation::Float64,
+    env_size::Float64,
+    reward_function::Function,
+    reward_scale::Float64;
+    kwargs...
+)::Array{Float64,2}
+    n_neighbors = size(nns, 1)
+    # Check if Agent is isolated
+    if n_neighbors < 2
+        return reward = -0.5 * reward_scale
+    end
+    local_moment_of_inertia = zeros(2, 2)
+    center_of_mass = center_of_mass_PBC(nns, env_size)
+
+    # Compute moment of inertia for the particle istelf
+    r2 = norm(center_of_mass)^2
+    local_moment_of_inertia[1, 1] += r2 - (center_of_mass[1] * center_of_mass[1])
+    local_moment_of_inertia[2, 2] += r2 - (center_of_mass[2] * center_of_mass[2])
+    # No Minus since particle_pos = -center_of_mass
+    local_moment_of_inertia[1, 2] += center_of_mass[1] * center_of_mass[2]
+
+    @inbounds for i in 1:n_neighbors
+        relative_pos = nns[i, :] .- center_of_mass
+        r2 = norm(relative_pos)^2
+
+        local_moment_of_inertia[1, 1] += r2 - (relative_pos[1] * relative_pos[1])
+        local_moment_of_inertia[2, 2] += r2 - (relative_pos[2] * relative_pos[2])
+        local_moment_of_inertia[1, 2] += -(relative_pos[1] * relative_pos[2])
+    end
+    local_moment_of_inertia[2, 1] = local_moment_of_inertia[1, 2]
+    # Add small perturbation to avoid singularity
+    local_moment_of_inertia += eps() * I
+
+    eig = eigen(Symmetric(local_moment_of_inertia))
+    @assert eig.values[1] > 0.0 "$local_moment_of_inertia"
+    @assert eig.values[2] > 0.0 "$local_moment_of_inertia"
+    eigenvector = eig.vectors[:, argmax(eig.values)]
+    if eigenvector[1] < 0
+        eigenvector[1] *= -1
+        eigenvector[2] *= -1
+    end
+    # Compute the angle between the eigenvector and the orientation vector
+    eigenvector_angle = atan(eigenvector[2], eigenvector[1])
+
+    phi = mod2pi(eigenvector_angle - orientation) - π
+
+    reward = reward_scale * reward_function(
+        phi=phi,
+        lambda1=maximum(eig.values),
+        lambda2=minimum(eig.values),
+        ev_factor=get(kwargs, :ev_factor, 2.0),
+        decay_factor=get(kwargs, :decay_factor, 1.0),
+    )
+    return reward
+end
+
+
 function generate_reward_func(
     type::String
-    )::Function
+)::Function
     function_dict = Dict(
+        "sine" => custom_sin,
+        "cosine" => custom_cos,
+        "harmonic_cos_exp" => harmonic_cos_exp,
+        "harmonic_sin_exp" => harmonic_sin_exp,
+        "sin_exp_prod" => sin_exp_prod,
+        "cos_exp_prod" => cos_exp_prod,
+        "sin2_exp_prod" => sin2_exp_prod,
+        "cos2_exp_prod" => cos2_exp_prod,
+        "sin_exp_sum" => sin_exp_sum,
+        "cos_exp_sum" => cos_exp_sum,
         "curv_exp" => curv_exp,
         "curv_lorentz" => curv_lorentz,
+        "sin_lorentz_sum" => sin_lorentz_sum,
+        "sin2_lorentz_sum" => sin2_lorentz_sum,
+        "sin2_lorentz_prod" => sin2_lorentz_prod,
     )
     return function_dict[type]
 end
 
+function custom_sin(;
+    phi::Float64,
+    kwargs...)
+    return sin(phi)
+end
+function custom_cos(;
+    phi::Float64,
+    kwargs...)
+    return cos(phi)
+end
+
 function curv_exp(k::Float64; desired_curvature::Float64=1.0, kwargs...)::Float64
-    deviation = (1 - k/desired_curvature)^2
+    deviation = (1 - k / desired_curvature)^2
     exp_factor = exp(-deviation)
     return exp_factor
 end
 
 function curv_lorentz(k::Float64; desired_curvature::Float64=1.0, kwargs...)::Float64
-    deviation = (1 - k/desired_curvature)^2
-    shape_factor = 1/(1 + deviation)
+    deviation = (1 - k / desired_curvature)^2
+    shape_factor = 1 / (1 + deviation)
     return shape_factor
 end
 
+function harmonic_cos_exp(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    cos2 = cos(phi)^2
+    product = exp_factor * cos2
+    sum = exp_factor + cos2 + 1e-8
+    return 2 * product / sum
+end
+
+function harmonic_sin_exp(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    sin2 = sin(phi)^2
+    product = exp_factor * sin2
+    sum = exp_factor + sin2 + 1e-8
+    return 2 * product / sum
+end
+
+function sin2_exp_prod(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    sin2 = sin(phi)^2
+
+    return exp_factor * sin2
+end
+
+function sin_exp_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    sinus = sin(phi)
+
+    return exp_factor + sinus
+end
+
+
+function sin_exp_prod(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    sinus = sin(phi)
+
+    return exp_factor * sinus
+end
+
+
+function cos2_exp_prod(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))
+    exp_factor = exp(-decay_factor * ev_factor_deviation^2)
+    cos2 = cos(phi)^2
+
+    return exp_factor * cos2
+end
+
+function cos_exp_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))
+    exp_factor = exp(-decay_factor * ev_factor_deviation^2)
+    cosinus = cos(phi)
+
+    return exp_factor + cosinus
+end
+
+function cos_exp_prod(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))
+    exp_factor = exp(-decay_factor * ev_factor_deviation^2)
+    cosine = cos(phi)
+
+    return exp_factor * cosine
+end
+
+function sin_lorentz_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    shape_factor = 1 / (1 + ev_factor_deviation)
+    sinus = sin(phi)
+
+    return shape_factor + sinus
+end
+
+function sin2_lorentz_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    shape_factor = 1 / (1 + ev_factor_deviation)
+    sin2 = sin(phi)^2
+
+    return shape_factor + sin2
+end
+
+function sin2_lorentz_prod(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    shape_factor = 1 / (1 + ev_factor_deviation)
+    sin2 = sin(phi)^2
+
+    return shape_factor * sin2
+end
+
+
 function circle_fit(
     positions::Matrix{Float64},
-    )::Float64
+)::Float64
     n = size(positions, 1)
 
     x0 = mean(positions[:, 1])
     y0 = mean(positions[:, 2])
-    r0 = mean(sqrt.(sum(positions.^2, dims=2)))
+    r0 = mean(sqrt.(sum(positions .^ 2, dims=2)))
 
     # Model: for each point, compute (x - x0)^2 + (y - y0)^2 - r^2
-    model(xy, p) = (xy[:, 1] .- p[1]).^2 .+ (xy[:, 2] .- p[2]).^2 .- p[3]^2
+    model(xy, p) = (xy[:, 1] .- p[1]) .^ 2 .+ (xy[:, 2] .- p[2]) .^ 2 .- p[3]^2
 
     p0 = [x0, y0, r0]
     xy = hcat(positions[:, 1], positions[:, 2])
