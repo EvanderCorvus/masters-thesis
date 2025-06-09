@@ -28,6 +28,7 @@ class Critic(nn.Module):
             config['obs_dim'] + config['action_dim'],
             hidden_dims,
             activation_layer=nn.LeakyReLU,
+            norm_layer=nn.LayerNorm,
             #dropout=config['dropout_critic']
         )
         self.net.apply(he_initialization_leaky_relu)
