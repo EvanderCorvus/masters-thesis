@@ -7,6 +7,7 @@ using BenchmarkTools
 using DotEnv
 using PyCall
 torch = pyimport("torch")
+using CSV
 
 include("agents.jl")
 include("pyagents.jl")
@@ -54,8 +55,9 @@ end
 model = initialize_model(; leaders=leaders, train_flag=false, config...)
 
 adata = [:pos, :orientation, :prev_reward]
-abmvideo(
+fig, ax, abmobs = abmvideo(
     log_path * "ABM.mp4", model;
+    adata=adata,
     agent_marker=:circle,
     agent_color=agent_color,
     agent_size=10,
@@ -65,4 +67,6 @@ abmvideo(
 )
 
 close(logger)
+
+CSV.write(tmp_path * "data.csv", model.data)
 println("Done")

@@ -2,11 +2,28 @@ using Statistics
 using ArgParse
 function parse_hparams(config::Dict)
     config["rot_noise_std"] = sqrt(config["dt"] * config["characteristic_size"] * 2 * config["rotational_diffusion"])
-    config["act_frequency"] = ceil(Int64, 0.1/(config["rotational_diffusion"] * config["dt"]))
+    config["act_frequency"] = ceil(Int64, 0.1 / (config["rotational_diffusion"] * config["dt"]))
     config["interaction_range"] = 4 * 2^(1 / 6) * config["sigma"]
 
     @info "Dynamical Arguments" act_frequency = config["act_frequency"] rot_noise_std = config["rot_noise_std"] interaction_range = config["interaction_range"]
     return Dict(Symbol(k) => v for (k, v) in config)
+end
+
+function global_polar_order(orientations::Array{Float64,1})::Float64
+    # Calculate the mean orientation vector
+    complex_avg = mean(exp.(1im .* orientations))
+    order = abs(complex_avg)
+    return order
+end
+
+function model_polar_order(model)
+    orientations = [agent.orientation for agent in allagents(model)]
+    return global_polar_order(orientations)
+end
+
+function model_rewards(model)
+    rewards = [agent.reward for agent in allagents(model) if agent isa Leader]
+    return mean(rewards), std(rewards)
 end
 
 function center_of_mass_PBC(

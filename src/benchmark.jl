@@ -8,6 +8,7 @@ using Profile
 using Statistics
 using PyCall
 using LsqFit
+using CSV
 
 include("agents.jl")
 include("utils.jl")
@@ -23,8 +24,21 @@ hparam_path = ENV["hparam_path"]
 
 config = JSON.parsefile(hparam_path)
 config = parse_hparams(config)
+leaders = Dict(
+  i => torch.compile(SoftActorCritic(Dict(config)))
+  for i in 1:config[:n_leaders]
+)
+follower_filter(a) = a isa Leader
 
-model = initialize_model_only_followers(; config...)
-adata = [:pos, :orientation]
-adf, mdf = run!(model, 5; adata)
-println(adf)
+model = initialize_model_only_leaders(; leaders=leaders, train_flag=false, config...)
+adata = [(:pos, x -> x), (:prev_reward, mean), (:prev_reward, std)]
+# adata = [:pos, :prev_reward, :prev_obs]
+mdata = [model_polar_order]
+adf, mdf = run!(model, 1e5; adata, mdata, when=100)
+
+CSV.write(tmp_path * "data.csv", adf)
+CSV.write(tmp_path * "metrics.csv", mdf)
+
+
+
+
