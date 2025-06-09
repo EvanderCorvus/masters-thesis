@@ -114,9 +114,8 @@ function agent_step!(agent, model, ::Leader)
                 )
             elseif model.reward_type == "moment_of_inertia"
                 if size(nns, 1) == 1
-                    reward = -0.5 * model.reward_scale
-                end
-                reward = _get_reward_moment_of_inertia(
+                    reward = -0.5 * model.reward_scale                
+                else reward = _get_reward_moment_of_inertia(
                     nns,
                     agent.orientation,
                     model.env_size,
@@ -124,6 +123,7 @@ function agent_step!(agent, model, ::Leader)
                     model.reward_scale;
                     ev_factor=model.ev_factor,
                 )
+                end
             else
                 error("Unknown reward type: $(model.reward_type)")
             end
