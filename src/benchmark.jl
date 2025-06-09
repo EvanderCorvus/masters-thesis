@@ -31,13 +31,14 @@ leaders = Dict(
 follower_filter(a) = a isa Leader
 
 model = initialize_model_only_leaders(; leaders=leaders, train_flag=false, config...)
-adata = [(:pos, x -> x), (:prev_reward, mean), (:prev_reward, std)]
-# adata = [:pos, :prev_reward, :prev_obs]
+# adata = [(:pos, x -> x), (:orientation, x -> x), (:prev_reward, mean), (:prev_reward, std)]
+adata = [:pos, :orientation, :prev_reward, :prev_obs]
 mdata = [model_polar_order]
 adf, mdf = run!(model, 1e5; adata, mdata, when=100)
 
-CSV.write(tmp_path * "data.csv", adf)
-CSV.write(tmp_path * "metrics.csv", mdf)
+exp_path = experiments_path * config[:reward_type] * "/" * config[:reward_subtype] * "/1/"
+CSV.write(exp_path * "test_data.csv", adf)
+CSV.write(exp_path * "test_metrics.csv", mdf)
 
 
 

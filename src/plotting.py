@@ -261,7 +261,7 @@ if __name__ == '__main__':
         exp_id = len(os.listdir(exp_dir)) if args.exp_id == "" else args.exp_id
         exp_dir = exp_dir + f"{exp_id}/"
 
-    hparam_path = f'{exp_dir}hyperparameters.json'
+    hparam_path = f'{exp_dir}config.json'
     with open(hparam_path, "r") as file:
         config = json.load(file)
     plot_frame_skip = 1
@@ -271,6 +271,18 @@ if __name__ == '__main__':
     ### Load Data ###
     adata = pd.read_csv(f'{exp_dir}{mode}_data.csv')
     mdata = pd.read_csv(f'{exp_dir}{mode}_metrics.csv')
+    
+    time = adata['time'].values
+    id = adata['id'].values
+    states = adata['pos'].values
+    orientations = np.reshape(adata['orientation'].values, (-1, config['n_leaders']))
+    rewards = np.reshape(adata['prev_reward'].values, (-1, config['n_leaders']))
+    observations = np.reshape(adata['prev_obs'].values, (-1, config['n_leaders'], config['obs_dim']))
+    polar_order = mdata['model_polar_order'].values
+
+    mean_rewards = rewards.mean(axis=1)
+    stds = rewards.std(axis=1)
+    
 
     max_dist = np.sqrt((config['env_size']**2)/2 )
 
@@ -290,13 +302,13 @@ if __name__ == '__main__':
     plot_global_shape_and_alignment(
         axs[0, 1],
         states,
-        actions[:, :, 0],
+        orientations,
         config.get('env_size', 1.0),
         config.get('ev_factor', 2.0),
         config.get('decay_factor', 1.0)
     )
-    plot_reward(axs[1, 0], rewards[:,0], stds[:,0]) 
-    plot_order_params(axs[1, 1], polar_order[:,0])
+    plot_reward(axs[1, 0], mean_rewards, stds) 
+    plot_order_params(axs[1, 1], polar_order)
     
     plt.tight_layout()
     plt.savefig(f'{exp_dir}{mode}_plots.png')
@@ -308,7 +320,7 @@ if __name__ == '__main__':
         config['sigma'],
         exp_dir, 
         plot_frame_skip, 
-        actions[:, :, 0],
+        orientations,
         config['reward_type']
     )
     make_animation(exp_dir, 96, f'{mode}_paths')
