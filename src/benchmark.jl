@@ -40,36 +40,37 @@ config = parse_hparams(config)
 # CSV.write(exp_path * "test_data.csv", adf)
 # CSV.write(exp_path * "test_metrics.csv", mdf)
 
-function benchmark_model(config)
+function benchmark_model(config, n_steps)
     model = initialize_model_only_followers(; config...)
     start_time = time()
-    run!(model, 1e5)
+    run!(model, n_steps)
     end_time = time()
-    
+
     return end_time - start_time
 end
 
-env_spacing_range = [0.1, 0.2, 0.25, 0.5] .* config[:env_size]
-env_spacing_range = round.(env_spacing_range, digits=1)
-n_followers_range = [32, 64, 128, 256]
-time = zeros(Float64, length(env_spacing_range), length(n_followers_range))
+env_spacing_range = [0.1 0.2 0.25 0.5] .* config[:env_size]
+env_spacing_range = round.(env_spacing_range, digits=2)
+n_followers_range = [32 64 128 256]
+runtime = zeros(Float64, length(env_spacing_range), length(n_followers_range))
 
 for (i, env_spacing) in enumerate(env_spacing_range), (j, n_followers) in enumerate(n_followers_range)
     config[:env_spacing] = env_spacing
     config[:n_followers] = n_followers
-    time[i, j] = benchmark_model(config)
+    runtime[i, j] = benchmark_model(config, 1e2)
 end
 
 fig = heatmap(
-    env_spacing_range,
-    n_followers_range,
-    time,
-    xlabel="Environment Spacing",
-    ylabel="Number of Followers",
+    runtime,
+    xticks=(1:4, n_followers_range),
+    yticks=(1:4, env_spacing_range),
+    xlims=(0.5, 4.5),
+    ylims=(0.5, 4.5),
+    xlabel="Number of Followers",
+    ylabel="Environment Spacing",
     title="Benchmark Results",
     color=:viridis,
-    clims=(0, maximum(time)),
-    cbar_title="Time (s)",
     aspect_ratio=1,
+    clims=(0, maximum(runtime)),
 )
 savefig(fig, "benchmark_results.png")
