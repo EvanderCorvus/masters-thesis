@@ -20,8 +20,8 @@ end
     vision_range::Float64 = 1.0
     model::PyObject
     replay_buffer::PyObject
-    prev_obs::Vector{Float64} = zeros(Float64, 7)
-    prev_action::Vector{Float64} = zeros(Float64, 2)
+    prev_obs::Vector{Float64}
+    prev_action::Vector{Float64}
     prev_reward::Float64 = 0.0
     act_frequency::Int
     batch_size::Int
@@ -270,6 +270,8 @@ function initialize_model(;
                 kwargs[:alpha],
                 kwargs[:beta],
             ),
+            prev_obs=zeros(Float64, kwargs[:obs_dim]),
+            prev_action=zeros(Float64, kwargs[:action_dim]),
             act_frequency=kwargs[:act_frequency],
             batch_size=kwargs[:batch_size],
         )
@@ -375,6 +377,8 @@ function initialize_model_only_leaders(;
                 kwargs[:alpha],
                 kwargs[:beta],
             ),
+            prev_obs=zeros(Float64, kwargs[:obs_dim]),
+            prev_action=zeros(Float64, kwargs[:action_dim]),
             act_frequency=kwargs[:act_frequency],
             batch_size=kwargs[:batch_size],
         )

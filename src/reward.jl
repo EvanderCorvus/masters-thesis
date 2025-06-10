@@ -89,10 +89,10 @@ function _get_reward_moment_of_inertia(
     @assert eig.values[1] > 0.0 "$local_moment_of_inertia"
     @assert eig.values[2] > 0.0 "$local_moment_of_inertia"
     eigenvector = eig.vectors[:, argmax(eig.values)]
-    if eigenvector[1] < 0
-        eigenvector[1] *= -1
-        eigenvector[2] *= -1
-    end
+    # if eigenvector[1] < 0
+    #     eigenvector[1] *= -1
+    #     eigenvector[2] *= -1
+    # end
     # Compute the angle between the eigenvector and the orientation vector
     eigenvector_angle = atan(eigenvector[2], eigenvector[1])
 

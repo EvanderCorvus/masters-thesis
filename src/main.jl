@@ -54,10 +54,10 @@ end
 
 model = initialize_model(; leaders=leaders, train_flag=false, config...)
 
-adata = [:pos, :orientation, :prev_reward]
+# adata = [:pos, :orientation, :prev_reward]
 fig, ax, abmobs = abmvideo(
     log_path * "ABM.mp4", model;
-    adata=adata,
+    # adata=adata,
     agent_marker=:circle,
     agent_color=agent_color,
     agent_size=10,
@@ -68,5 +68,5 @@ fig, ax, abmobs = abmvideo(
 
 close(logger)
 
-CSV.write(tmp_path * "data.csv", model.data)
+# CSV.write(tmp_path * "data.csv", model.data)
 println("Done")
