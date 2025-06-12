@@ -85,9 +85,12 @@ function agent_step!(agent, model, ::Leader)
         end
 
         # Compute Action
-        mean_orientation = mean(local_orientation)
-        relative_orientation = mod2pi(mean_orientation - agent.orientation + π) - π
-        obs = vcat(crowdedness, relative_orientation)
+        # mean_orientation = mean(local_orientation)
+        complex_avg = mean(exp.(1im .* local_orientation))
+        relative_orientation = complex_avg * exp(-1im * agent.orientation)
+        relative_vector = [real(relative_orientation), imag(relative_orientation)]
+        
+        obs = vcat(crowdedness, relative_vector)
 
         if agent.step_count >= agent.batch_size || !model.train_flag
             action = @pycall agent.model.act(obs)::Vector{Float32}

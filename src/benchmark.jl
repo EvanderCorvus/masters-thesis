@@ -43,7 +43,7 @@ config = parse_hparams(config)
 function benchmark_model(config, n_steps)
     model = initialize_model_only_followers(; config...)
     start_time = time()
-    run!(model, n_steps)
+    run!(model, n_steps; showprogress=true)
     end_time = time()
 
     return end_time - start_time
@@ -54,11 +54,11 @@ env_spacing_range = [0.1 0.2 0.25 0.5] .* config[:env_size]
 env_spacing_range = round.(env_spacing_range, digits=2)
 n_followers_range = [32 64 128 256]
 runtime = zeros(Float64, length(env_spacing_range))
-j = 1
+n_followers = n_followers_range[2] 
 
 for (i, env_spacing) in enumerate(env_spacing_range)
     config[:env_spacing] = env_spacing
-    config[:n_followers] = n_followers_range[j]
+    config[:n_followers] = n_followers
     runtime[i] = benchmark_model(config, n_steps)
 end
 
@@ -69,9 +69,9 @@ fig = plot(
         label="Runtime",
         xlabel="Environment Spacing",
         ylabel="Time (s)",
-        title="Benchmark Results for $n_steps Steps and $n_followers_range[j] Followers",
+        title="Benchmark Results for $n_steps Steps and $n_followers Followers",
         legend=:topright,
     ),
 )
 
-savefig(fig, "/homes/physik/weinmann/juliaagents/benchmark_results.png")
+savefig(fig, "/homes/physik/weinmann/juliaagents/benchmark_results" * string(n_followers) * ".png")
