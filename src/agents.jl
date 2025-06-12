@@ -79,28 +79,29 @@ function agent_step!(agent, model, ::Leader)
 
             d = norm(relative_vector) + eps()
             theta = atan(relative_vector[2], relative_vector[1]) - agent.orientation
-            theta = mod2pi(theta + 2π)
+            theta = mod2pi(theta)
             sector = Int(theta ÷ (π / 3))
             @inbounds crowdedness[sector+1] += agent.diameter / d
         end
 
         # Compute Action
         mean_orientation = mean(local_orientation)
-        relative_orientation = mod2pi(mean_orientation - agent.orientation) - π
+        relative_orientation = mod2pi(mean_orientation - agent.orientation + π) - π
         obs = vcat(crowdedness, relative_orientation)
+
         if agent.step_count >= agent.batch_size || !model.train_flag
             action = @pycall agent.model.act(obs)::Vector{Float32}
             agent.orientation = mod2pi(agent.orientation + convert(Float64, action[1]) + π) - π
             agent.speed = convert(Float64, action[2])
         else
-            random_orientation = rand() * 2π - π
+            random_orientation = rand() * π - π/2
             agent.orientation = mod2pi(agent.orientation + random_orientation + π) - π
             agent.speed = 1.0
             action = [random_orientation, agent.speed]
         end
 
         # Compute Reward
-        if isempty(nns)
+        if isempty(nns) || size(nns, 1) == 1
             reward = -0.5 * model.reward_scale
         else
             nns = collect(transpose(nns))
@@ -113,9 +114,7 @@ function agent_step!(agent, model, ::Leader)
                     desired_curvature=model.desired_curvature,
                 )
             elseif model.reward_type == "moment_of_inertia"
-                if size(nns, 1) == 1
-                    reward = -0.5 * model.reward_scale                
-                else reward = _get_reward_moment_of_inertia(
+                reward = _get_reward_moment_of_inertia(
                     nns,
                     agent.orientation,
                     model.env_size,
@@ -123,7 +122,6 @@ function agent_step!(agent, model, ::Leader)
                     model.reward_scale;
                     ev_factor=model.ev_factor,
                 )
-                end
             else
                 error("Unknown reward type: $(model.reward_type)")
             end

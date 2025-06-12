@@ -1,5 +1,8 @@
 using Statistics
 using ArgParse
+
+export agent_color
+
 function parse_hparams(config::Dict)
     config["rot_noise_std"] = sqrt(config["dt"] * config["characteristic_size"] * 2 * config["rotational_diffusion"])
     config["act_frequency"] = ceil(Int64, 0.1 / (config["rotational_diffusion"] * config["dt"]))

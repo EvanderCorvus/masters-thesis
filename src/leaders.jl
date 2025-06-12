@@ -55,11 +55,13 @@ for _ in 1:config[:n_episodes]
 end
 
 model = initialize_model_only_leaders(; leaders=leaders, train_flag=false, config...)
+agent_size = calculate_agent_size(config[:sigma], config[:env_size])
+
 abmvideo(
   log_path * "ABM.mp4", model;
   agent_marker=:circle,
   agent_color=agent_color,
-  agent_size=10,
+  agent_size=agent_size,
   dt=config[:act_frequency],
   framerate=config[:frame_rate], frames=config[:test_steps],
   title="Active Brownian Dynamics",

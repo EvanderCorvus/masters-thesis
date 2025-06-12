@@ -49,28 +49,29 @@ function benchmark_model(config, n_steps)
     return end_time - start_time
 end
 
+n_steps = 1e6
 env_spacing_range = [0.1 0.2 0.25 0.5] .* config[:env_size]
 env_spacing_range = round.(env_spacing_range, digits=2)
 n_followers_range = [32 64 128 256]
-runtime = zeros(Float64, length(env_spacing_range), length(n_followers_range))
+runtime = zeros(Float64, length(env_spacing_range))
+j = 1
 
-for (i, env_spacing) in enumerate(env_spacing_range), (j, n_followers) in enumerate(n_followers_range)
+for (i, env_spacing) in enumerate(env_spacing_range)
     config[:env_spacing] = env_spacing
-    config[:n_followers] = n_followers
-    runtime[i, j] = benchmark_model(config, 1e2)
+    config[:n_followers] = n_followers_range[j]
+    runtime[i] = benchmark_model(config, n_steps)
 end
 
-fig = heatmap(
-    runtime,
-    xticks=(1:4, n_followers_range),
-    yticks=(1:4, env_spacing_range),
-    xlims=(0.5, 4.5),
-    ylims=(0.5, 4.5),
-    xlabel="Number of Followers",
-    ylabel="Environment Spacing",
-    title="Benchmark Results",
-    color=:viridis,
-    aspect_ratio=1,
-    clims=(0, maximum(runtime)),
+fig = plot(
+    bar(
+        env_spacing_range,
+        runtime,
+        label="Runtime",
+        xlabel="Environment Spacing",
+        ylabel="Time (s)",
+        title="Benchmark Results for $n_steps Steps and $n_followers_range[j] Followers",
+        legend=:topright,
+    ),
 )
-savefig(fig, "benchmark_results.png")
+
+savefig(fig, "/homes/physik/weinmann/juliaagents/benchmark_results.png")

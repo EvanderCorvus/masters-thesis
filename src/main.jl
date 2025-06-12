@@ -13,6 +13,7 @@ include("agents.jl")
 include("pyagents.jl")
 include("utils.jl")
 
+
 DotEnv.load!(ENV["DOTENV_PATH"])
 experiments_path = ENV["exp_path"]
 tmp_path = ENV["tmp_path"]
@@ -21,7 +22,7 @@ hparam_path = ENV["hparam_path"]
 config = JSON.parsefile(hparam_path)
 config = parse_hparams(config)
 
-log_path = experiments_path * "juliaagents/" * config[:reward_type] * "/"
+log_path = experiments_path * "juliaagents/" * config[:reward_type] * "/" * config[:reward_subtype] * "/"
 if !isdir(log_path)
     mkdir(log_path)
 end
@@ -53,14 +54,15 @@ for _ in 1:config[:n_episodes]
 end
 
 model = initialize_model(; leaders=leaders, train_flag=false, config...)
+agent_size = calculate_agent_size(config[:sigma], config[:env_size])
 
 # adata = [:pos, :orientation, :prev_reward]
-fig, ax, abmobs = abmvideo(
+abmvideo(
     log_path * "ABM.mp4", model;
     # adata=adata,
     agent_marker=:circle,
     agent_color=agent_color,
-    agent_size=10,
+    agent_size=agent_size,
     dt=config[:act_frequency],
     framerate=config[:frame_rate], frames=config[:test_steps],
     title="Active Brownian Dynamics",
