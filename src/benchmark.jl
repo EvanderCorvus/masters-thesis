@@ -49,12 +49,12 @@ function benchmark_model(config, n_steps)
     return end_time - start_time
 end
 
-n_steps = 1e6
-env_spacing_range = [0.1 0.2 0.25 0.5] .* config[:env_size]
+n_steps = 1e2
+env_spacing_range = [0.1, 0.2, 0.25, 0.5] .* config[:env_size]
 env_spacing_range = round.(env_spacing_range, digits=2)
-n_followers_range = [32 64 128 256]
+n_followers_range = [32, 64, 128, 256]
 runtime = zeros(Float64, length(env_spacing_range))
-n_followers = n_followers_range[2] 
+n_followers = n_followers_range[1]
 
 for (i, env_spacing) in enumerate(env_spacing_range)
     config[:env_spacing] = env_spacing
@@ -65,13 +65,15 @@ end
 fig = plot(
     bar(
         env_spacing_range,
-        runtime,
+        runtime;
         label="Runtime",
+        yscale=:log10,
         xlabel="Environment Spacing",
         ylabel="Time (s)",
         title="Benchmark Results for $n_steps Steps and $n_followers Followers",
-        legend=:topright,
+        # legend=:topright,
     ),
 )
-
-savefig(fig, "/homes/physik/weinmann/juliaagents/benchmark_results" * string(n_followers) * ".png")
+path1 = "/homes/physik/weinmann/juliaagents/"
+path2 = ""
+savefig(fig, path2 * "benchmark_results" * string(n_followers) * ".png")
