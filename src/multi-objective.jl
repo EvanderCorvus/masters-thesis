@@ -32,9 +32,7 @@ exp_id = count_directories(log_path) + 1
 log_path = log_path * string(exp_id) * "/"
 mkdir(log_path)
 mkdir(log_path * "agents")
-open(log_path * "config.json", "w") do f
-  JSON.print(f, config, 2)
-end
+
 logger = TBLogger(log_path, tb_append)
 global_logger(logger)
 
@@ -42,10 +40,13 @@ leaders = Dict(
   i => torch.compile(SoftActorCritic(Dict(config)))
   for i in 1:config[:n_leaders]
 )
+reward_func1 = "cosine"
+reward_func2 = "ev_ratio_lorentz"
+reward_func3 = "harmonic_cos_exp"
 
 # Train for first reward function
-reward_func1 = "cosine"
 config[:reward_subtype] = reward_func1
+config[:reward_stage_1] = reward_func1
 model = initialize_model_only_leaders(; leaders=leaders, config...)
 for _ in 1:config[:n_episodes]
   @showprogress for _ in 1:config[:n_steps]*config[:act_frequency] ÷ 3
@@ -58,8 +59,9 @@ for _ in 1:config[:n_episodes]
 end
 
 # Train for second reward function
-reward_func1 = "ev_ratio_lorentz"
-config[:reward_subtype] = reward_func1
+
+config[:reward_subtype] = reward_func2
+config[:reward_stage_2] = reward_func2
 model = initialize_model_only_leaders(; leaders=leaders, config...)
 for _ in 1:config[:n_episodes]
   @showprogress for _ in 1:config[:n_steps]*config[:act_frequency] ÷ 3
@@ -72,8 +74,9 @@ for _ in 1:config[:n_episodes]
 end
 
 # Train for combined reward function
-reward_func1 = "harmonic_cos_exp"
-config[:reward_subtype] = reward_func1
+
+config[:reward_subtype] = reward_func3
+config[:reward_stage_3] = reward_func3
 model = initialize_model_only_leaders(; leaders=leaders, config...)
 for _ in 1:config[:n_episodes]
   @showprogress for _ in 1:config[:n_steps]*config[:act_frequency] ÷ 3
@@ -98,8 +101,12 @@ abmvideo(
   framerate=config[:frame_rate], frames=config[:test_steps],
   title="Active Brownian Dynamics",
 )
-
 close(logger)
+
+open(log_path * "config.json", "w") do f
+  JSON.print(f, config, 2)
+end
+
 println("Done")
 
 

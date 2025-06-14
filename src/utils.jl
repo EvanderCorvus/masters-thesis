@@ -5,7 +5,7 @@ export agent_color
 
 function parse_hparams(config::Dict)
     config["rot_noise_std"] = sqrt(config["dt"] * config["characteristic_size"] * 2 * config["rotational_diffusion"])
-    config["act_frequency"] = ceil(Int64, 0.1 / (config["rotational_diffusion"] * config["dt"]))
+    config["act_frequency"] = ceil(Int64, 1e-2 / (config["rotational_diffusion"] * config["dt"]))
     config["interaction_range"] = 4 * 2^(1 / 6) * config["sigma"]
 
     @info "Dynamical Arguments" act_frequency = config["act_frequency"] rot_noise_std = config["rot_noise_std"] interaction_range = config["interaction_range"]

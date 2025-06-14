@@ -115,6 +115,7 @@ function agent_step!(agent, model, ::Leader)
                     model.reward_function,
                     model.reward_scale;
                     desired_curvature=model.desired_curvature,
+                    decay_factor=model.decay_factor,
                 )
             elseif model.reward_type == "moment_of_inertia"
                 reward = _get_reward_moment_of_inertia(
@@ -124,6 +125,7 @@ function agent_step!(agent, model, ::Leader)
                     model.reward_function,
                     model.reward_scale;
                     ev_factor=model.ev_factor,
+                    decay_factor=model.decay_factor,
                 )
             else
                 error("Unknown reward type: $(model.reward_type)")
@@ -237,6 +239,7 @@ function initialize_model(;
         :reward_type => kwargs[:reward_type],
         :reward_function => generate_reward_func(kwargs[:reward_subtype]),
         :reward_scale => kwargs[:reward_scale],
+        :decay_factor => kwargs[:decay_factor],
         :desired_curvature => kwargs[:desired_curvature],
         :ev_factor => kwargs[:ev_factor],
         :step_count => 0,
@@ -352,6 +355,7 @@ function initialize_model_only_leaders(;
         :reward_type => kwargs[:reward_type],
         :reward_function => generate_reward_func(kwargs[:reward_subtype]),
         :reward_scale => kwargs[:reward_scale],
+        :decay_factor => kwargs[:decay_factor],
         :desired_curvature => kwargs[:desired_curvature],
         :ev_factor => kwargs[:ev_factor],
         :step_count => 0,
