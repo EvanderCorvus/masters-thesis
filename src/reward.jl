@@ -128,6 +128,7 @@ function generate_reward_func(
         "sin_lorentz_sum" => sin_lorentz_sum,
         "sin2_lorentz_sum" => sin2_lorentz_sum,
         "sin2_lorentz_prod" => sin2_lorentz_prod,
+        "ev_ratio_lorentz" => ev_ratio_lorentz,
     )
     return function_dict[type]
 end
@@ -137,6 +138,7 @@ function custom_sin(;
     kwargs...)
     return sin(phi)
 end
+
 function custom_cos(;
     phi::Float64,
     kwargs...)
@@ -152,6 +154,19 @@ end
 function curv_lorentz(k::Float64; desired_curvature::Float64, kwargs...)::Float64
     deviation = (1 - k / desired_curvature)^2
     shape_factor = 1 / (1 + deviation)
+    return shape_factor
+end
+
+function ev_ratio_lorentz(;
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+    kwargs...,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    shape_factor = 1 / (1 + decay_factor * ev_factor_deviation)
     return shape_factor
 end
 
