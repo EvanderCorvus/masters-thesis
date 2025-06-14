@@ -48,7 +48,7 @@ reward_func1 = "cosine"
 config[:reward_subtype] = reward_func1
 model = initialize_model_only_leaders(; leaders=leaders, config...)
 for _ in 1:config[:n_episodes]
-  @showprogress for _ in 1:config[:n_steps]*config[:act_frequency]
+  @showprogress for _ in 1:config[:n_steps]*config[:act_frequency] ÷ 3
     step!(model)
   end
   reset!(model)
@@ -62,7 +62,7 @@ reward_func1 = "ev_ratio_lorentz"
 config[:reward_subtype] = reward_func1
 model = initialize_model_only_leaders(; leaders=leaders, config...)
 for _ in 1:config[:n_episodes]
-  @showprogress for _ in 1:config[:n_steps]*config[:act_frequency]
+  @showprogress for _ in 1:config[:n_steps]*config[:act_frequency] ÷ 3
     step!(model)
   end
   reset!(model)
@@ -76,7 +76,7 @@ reward_func1 = "harmonic_cos_exp"
 config[:reward_subtype] = reward_func1
 model = initialize_model_only_leaders(; leaders=leaders, config...)
 for _ in 1:config[:n_episodes]
-  @showprogress for _ in 1:config[:n_steps]*config[:act_frequency]
+  @showprogress for _ in 1:config[:n_steps]*config[:act_frequency] ÷ 3
     step!(model)
   end
   reset!(model)
