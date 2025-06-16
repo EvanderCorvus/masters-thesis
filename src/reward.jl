@@ -44,7 +44,8 @@ function _get_reward_curvature(
 
     reward = reward_function(
         proxy_k;
-        desired_curvature=kwargs[:desired_curvature]
+        desired_curvature=kwargs[:desired_curvature],
+        decay_factor = kwargs[:decay_factor],
     )
     return reward
 end
