@@ -78,7 +78,7 @@ function agent_step!(agent, model, ::Leader)
             local_orientation = vcat(local_orientation, neighbor.orientation)
 
             d = norm(relative_vector) + eps()
-            theta = atan(relative_vector[2], relative_vector[1]) - agent.orientation
+            theta = atan(relative_vector[2], relative_vector[1]) # - agent.orientation
             theta = mod2pi(theta)
             sector = Int(theta ÷ (π / 3))
             @inbounds crowdedness[sector+1] += agent.diameter / d
@@ -86,19 +86,20 @@ function agent_step!(agent, model, ::Leader)
 
         # Compute Action
         # mean_orientation = mean(local_orientation)
-        complex_avg = mean(exp.(1im .* local_orientation))
-        relative_orientation = complex_avg * exp(-1im * agent.orientation)
+        relative_orientation = mean(exp.(1im .* local_orientation))
+        #relative_orientation = complex_avg * exp(-1im * agent.orientation)
         relative_vector = [real(relative_orientation), imag(relative_orientation)]
         
         obs = vcat(crowdedness, relative_vector)
 
         if agent.step_count >= agent.batch_size || !model.train_flag
             action = @pycall agent.model.act(obs)::Vector{Float32}
-            agent.orientation = mod2pi(agent.orientation + convert(Float64, action[1]) + π) - π
+            #agent.orientation = mod2pi(convert(Float64, action[1]) + π) - π
+            agent.orientation = convert(Float64, action[1])
             agent.speed = convert(Float64, action[2])
         else
-            random_orientation = rand() * π - π/2
-            agent.orientation = mod2pi(agent.orientation + random_orientation + π) - π
+            random_orientation = rand() * 2π - π
+            agent.orientation = random_orientation
             agent.speed = 1.0
             action = [random_orientation, agent.speed]
         end
