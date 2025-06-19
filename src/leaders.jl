@@ -27,7 +27,7 @@ if !isnothing(args["reward_type"])
     config["reward_subtype"] = args["reward_subtype"]
 end
 
-log_path = experiments_path * "juliaagents/leaders/" * config[:reward_type]*"/"
+log_path = experiments_path * "leaders/" * config[:reward_type]*"/"
 if !isdir(log_path)
   mkdir(log_path)
 end

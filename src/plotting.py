@@ -15,7 +15,7 @@ import torch as tr
 import json
 from moviepy.video.io.ImageSequenceClip import ImageSequenceClip
 import pandas as pd
-
+import ast
 plt.rcParams['mathtext.fontset'] = 'cm'
 plt.rcParams['font.size'] = 14
 
@@ -242,10 +242,10 @@ if __name__ == '__main__':
     print('Starting Plotting')
     dotenv.load_dotenv()
     parser = argparse.ArgumentParser()
-    parser.add_argument('--job_id', type=str, default=None)
-    parser.add_argument('--exp_id', type=str, default=None)
-    parser.add_argument('--reward_type', type=str, default=None)
-    parser.add_argument('--reward_subtype', type=str, default=None)
+    parser.add_argument('-j', '--job_id', type=str, default=None)
+    parser.add_argument('-e', '--exp_id', type=str, default=None)
+    parser.add_argument('-r', '--reward_type', type=str, default=None)
+    parser.add_argument('-s', '--reward_subtype', type=str, default=None)
     args = parser.parse_args()
 
     if args.job_id is not None: 
@@ -257,9 +257,7 @@ if __name__ == '__main__':
         # Delete the temporary directory
         os.remove(f"{tmp_dir}{args.job_id}.json")
     else:
-        exp_dir = os.getenv('exp_path')+f"{args.reward_type}/{args.reward_subtype}/"
-        exp_id = len(os.listdir(exp_dir)) if args.exp_id == "" else args.exp_id
-        exp_dir = exp_dir + f"{exp_id}/"
+        exp_dir = os.getenv('exp_path')+f"leaders/{args.reward_type}/{args.reward_subtype}/{args.exp_id}/"
 
     hparam_path = f'{exp_dir}config.json'
     with open(hparam_path, "r") as file:
@@ -267,17 +265,17 @@ if __name__ == '__main__':
     plot_frame_skip = 1
     mode = os.getenv('mode')
     if mode == None: mode = 'test'
-
+    
     ### Load Data ###
     adata = pd.read_csv(f'{exp_dir}{mode}_data.csv')
     mdata = pd.read_csv(f'{exp_dir}{mode}_metrics.csv')
     
     time = adata['time'].values
-    id = adata['id'].values
-    states = adata['pos'].values
+    config['n_leaders'] = 32 #TODO Remove this hardcoded value
+    states = np.array(adata['pos'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], 2))
     orientations = np.reshape(adata['orientation'].values, (-1, config['n_leaders']))
     rewards = np.reshape(adata['prev_reward'].values, (-1, config['n_leaders']))
-    observations = np.reshape(adata['prev_obs'].values, (-1, config['n_leaders'], config['obs_dim']))
+    observations = np.array(adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], config['obs_dim']))
     polar_order = mdata['model_polar_order'].values
 
     mean_rewards = rewards.mean(axis=1)

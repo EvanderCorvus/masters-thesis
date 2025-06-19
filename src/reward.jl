@@ -162,6 +162,19 @@ function curv_lorentz(
     return shape_factor
 end
 
+function ev_ratio_exp(;
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+    kwargs...,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    return exp_factor
+end
+
 function ev_ratio_lorentz(;
     lambda1::Float64,
     lambda2::Float64,
@@ -175,6 +188,19 @@ function ev_ratio_lorentz(;
     return shape_factor
 end
 
+function shifted_ev_ratio_lorentz(;
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+    kwargs...,
+)::Float64
+
+    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
+    shape_factor = 1 / (1 + decay_factor * ev_factor_deviation)
+    return shape_factor - 0.5
+end
+
 function harmonic_cos_exp(;
     phi::Float64,
     lambda1::Float64,
@@ -183,8 +209,12 @@ function harmonic_cos_exp(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
-    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    exp_factor = ev_ratio_exp(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     cos2 = cos(phi)^2
     product = exp_factor * cos2
     sum = exp_factor + cos2 + 1e-8
@@ -199,8 +229,12 @@ function harmonic_sin_exp(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
-    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    exp_factor = ev_ratio_exp(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     sin2 = sin(phi)^2
     product = exp_factor * sin2
     sum = exp_factor + sin2 + 1e-8
@@ -215,8 +249,12 @@ function sin2_exp_prod(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
-    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    exp_factor = ev_ratio_exp(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     sin2 = sin(phi)^2
 
     return exp_factor * sin2
@@ -230,8 +268,12 @@ function sin_exp_sum(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
-    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    exp_factor = ev_ratio_exp(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     sinus = sin(phi)
 
     return exp_factor + sinus
@@ -246,8 +288,12 @@ function sin_exp_prod(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
-    exp_factor = exp(-decay_factor * ev_factor_deviation)
+    exp_factor = ev_ratio_exp(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     sinus = sin(phi)
 
     return exp_factor * sinus
@@ -262,8 +308,12 @@ function cos2_exp_prod(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))
-    exp_factor = exp(-decay_factor * ev_factor_deviation^2)
+    exp_factor = ev_ratio_exp(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     cos2 = cos(phi)^2
 
     return exp_factor * cos2
@@ -277,8 +327,12 @@ function cos_exp_sum(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))
-    exp_factor = exp(-decay_factor * ev_factor_deviation^2)
+    exp_factor = ev_ratio_exp(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     cosinus = cos(phi)
 
     return exp_factor + cosinus
@@ -292,8 +346,12 @@ function cos_exp_prod(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))
-    exp_factor = exp(-decay_factor * ev_factor_deviation^2)
+    exp_factor = ev_ratio_exp(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     cosine = cos(phi)
 
     return exp_factor * cosine
@@ -307,8 +365,12 @@ function sin_lorentz_sum(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
-    shape_factor = 1 / (1 + ev_factor_deviation)
+    shape_factor = ev_ratio_lorentz(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     sinus = sin(phi)
 
     return shape_factor + sinus
@@ -322,8 +384,12 @@ function sin2_lorentz_sum(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
-    shape_factor = 1 / (1 + ev_factor_deviation)
+    shape_factor = ev_ratio_lorentz(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     sin2 = sin(phi)^2
 
     return shape_factor + sin2
@@ -337,8 +403,12 @@ function sin2_lorentz_prod(;
     decay_factor::Float64,
 )::Float64
 
-    ev_factor_deviation = (1 - lambda1 / (ev_factor * lambda2))^2
-    shape_factor = 1 / (1 + ev_factor_deviation)
+    shape_factor = ev_ratio_lorentz(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
     sin2 = sin(phi)^2
 
     return shape_factor * sin2
