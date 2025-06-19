@@ -271,7 +271,6 @@ if __name__ == '__main__':
     mdata = pd.read_csv(f'{exp_dir}{mode}_metrics.csv')
     
     time = adata['time'].values
-    config['n_leaders'] = 32 #TODO Remove this hardcoded value
     states = np.array(adata['pos'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], 2))
     orientations = np.reshape(adata['orientation'].values, (-1, config['n_leaders']))
     rewards = np.reshape(adata['prev_reward'].values, (-1, config['n_leaders']))

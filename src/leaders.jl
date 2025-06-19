@@ -7,6 +7,8 @@ using Logging
 using ProgressMeter
 using BenchmarkTools
 using DotEnv
+using CSV
+using DataFrames
 
 include("agents.jl")
 include("pyagents.jl")
@@ -53,28 +55,47 @@ leaders = Dict(
 )
 
 model = initialize_model_only_leaders(; leaders=leaders, config...)
+adata = [:prev_reward]
+results = DataFrame[]
 for _ in 1:config[:n_episodes]
-  @showprogress for _ in 1:config[:n_steps]*config[:act_frequency]
-    step!(model)
-  end
+  adf, _ = run!(
+    model,
+    config[:n_steps] * config[:act_frequency];
+    adata=adata, when=config[:act_frequency],
+    showprogress=true,
+  )
+  push!(results, adf)
   reset!(model)
   for i in 1:config[:n_leaders]
     leaders[i].save(log_path * "agents", i)
   end
 end
 
+combined_results = vcat(results...)
+CSV.write(log_path * "train_data.csv", combined_results)
+
 model = initialize_model_only_leaders(; leaders=leaders, train_flag=false, config...)
 agent_size = calculate_agent_size(config[:sigma], config[:env_size])
+adata = [:pos, :orientation, :prev_reward, :prev_obs]
+mdata = [model_polar_order]
 
-abmvideo(
-  log_path * "ABM.mp4", model;
-  agent_marker=:circle,
-  agent_color=agent_color,
-  agent_size=agent_size,
-  dt=config[:act_frequency],
-  framerate=config[:frame_rate], frames=config[:test_steps],
-  title="Active Brownian Dynamics",
+adf, mdf = run!(
+  model,
+  config[:test_steps] * config[:act_frequency];
+  adata=adata, mdata=mdata, when=config[:act_frequency],
+  showprogress=true,
 )
+
+CSV.write(log_path * "test_data.csv", adf)
+CSV.write(log_path * "test_metrics.csv", mdf)
+
+python_exe = ENV["python_exe"]
+try
+  out=read(`$python_exe /homes/physik/weinmann/juliaagents/src/plotting.py -r $(config[:reward_type]) -s $(config[:reward_subtype]) -e $exp_id`)
+  println("Success")
+catch e
+  println("Error running plotting script: ", e)
+end
 
 close(logger)
 println("Done plotting for $(config[:reward_type]) with subtype $(config[:reward_subtype]) in experiment $exp_id !")
