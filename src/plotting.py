@@ -237,6 +237,13 @@ def plot_order_params(ax, polar_order):
     ax.set_xlabel('Step')
     ax.set_ylim(0., 1.0)
 
+def plot_reward_variance(ax, rewards, time_window, n_agents):
+    reward_window = rewards.reshape(-1, time_window*n_agents)
+    variances = np.var(reward_window, axis=1)
+    ax.plot(variances)
+    ax.set_title(f'Reward Variance with Time Window {time_window}')
+    
+
 
 if __name__ == '__main__':
     print('Starting Plotting')
@@ -267,9 +274,11 @@ if __name__ == '__main__':
     if mode == None: mode = 'test'
     
     ### Load Data ###
+    train_adata = pd.read_csv(f'{exp_dir}train_data.csv')
     adata = pd.read_csv(f'{exp_dir}{mode}_data.csv')
     mdata = pd.read_csv(f'{exp_dir}{mode}_metrics.csv')
     
+    train_rewards = train_adata['prev_reward'].values
     time = adata['time'].values
     states = np.array(adata['pos'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], 2))
     orientations = np.reshape(adata['orientation'].values, (-1, config['n_leaders']))
@@ -285,7 +294,7 @@ if __name__ == '__main__':
 
     #### PLOTTING ####
     
-    fig, axs = plt.subplots(2, 2, figsize=(10, 10))
+    fig, axs = plt.subplots(3, 2, figsize=(10, 10))
     plot_pair_correlation(
         axs[0, 0],
         states, 
@@ -294,7 +303,7 @@ if __name__ == '__main__':
         min(config['vision_range'], max_dist),
         None
         )
-    #plot_jensen_shannon(axs[0, 1], states, config['env_size'], exp_dir)
+    plot_jensen_shannon(axs[2, 1], states, config['env_size'], exp_dir)
     #plot_clusters(axs[0, 1], states, config['sigma'])
     plot_global_shape_and_alignment(
         axs[0, 1],
@@ -306,6 +315,7 @@ if __name__ == '__main__':
     )
     plot_reward(axs[1, 0], mean_rewards, stds) 
     plot_order_params(axs[1, 1], polar_order)
+    # plot_reward_variance(axs[2, 0], train_rewards, 10, config['n_leaders'])
     
     plt.tight_layout()
     plt.savefig(f'{exp_dir}{mode}_plots.png')
@@ -320,7 +330,7 @@ if __name__ == '__main__':
         orientations,
         config['reward_type']
     )
-    make_animation(exp_dir, 96, f'{mode}_paths')
+    make_animation(exp_dir, config['frame_rate'], f'{mode}_paths')
     #    observations = np.load(f'{exp_dir}/test_obs.npy')
 
     print(f'done with {mode} plotting')

@@ -90,14 +90,16 @@ function _get_reward_moment_of_inertia(
     @assert eig.values[1] > 0.0 "$local_moment_of_inertia"
     @assert eig.values[2] > 0.0 "$local_moment_of_inertia"
     eigenvector = eig.vectors[:, argmax(eig.values)]
+
     # if eigenvector[1] < 0
     #     eigenvector[1] *= -1
     #     eigenvector[2] *= -1
     # end
     # Compute the angle between the eigenvector and the orientation vector
+
     eigenvector_angle = atan(eigenvector[2], eigenvector[1])
 
-    phi = mod2pi(eigenvector_angle - orientation) - π
+    phi = mod2pi(eigenvector_angle - orientation + π) - π
 
     reward = reward_scale * reward_function(
         phi=phi,
@@ -130,6 +132,10 @@ function generate_reward_func(
         "sin2_lorentz_sum" => sin2_lorentz_sum,
         "sin2_lorentz_prod" => sin2_lorentz_prod,
         "ev_ratio_lorentz" => ev_ratio_lorentz,
+        "ev_ratio_exp" => ev_ratio_exp,
+        "shifted_ev_ratio_lorentz" => shifted_ev_ratio_lorentz,
+        "determinant" => determinant,
+        "maxmin" => maxmin
     )
     return function_dict[type]
 end
@@ -144,6 +150,21 @@ function custom_cos(;
     phi::Float64,
     kwargs...)
     return cos(phi)
+end
+
+function maxmin(;
+    lambda1::Float64,
+    lambda2::Float64,
+    kwargs...):: Float64
+    return lambda_1/lambda_2
+
+
+function determinant(;
+    lambda1::Float64,
+    lambda2::Float64,
+    kwargs...,
+)::Float64
+    return lambda1 * lambda2
 end
 
 function curv_exp(k::Float64; desired_curvature::Float64, decay_factor::Float64, kwargs...)::Float64
