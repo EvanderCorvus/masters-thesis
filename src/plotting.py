@@ -69,6 +69,7 @@ def global_asymmetry(states, size, ev_factor, decay_factor):
     deviation = 1 - max(eigenvalues)/(ev_factor*min(eigenvalues))
     return np.exp(-decay_factor*deviation**2), np.atan2(eigenvec[1], eigenvec[0])
 
+
 def generate_scatter_plots(
         data, 
         size, 
@@ -78,6 +79,7 @@ def generate_scatter_plots(
         colors,
         color_squeme,
         ratio=1.,
+        dpi = 100
     ):
     paths_path = path+'/paths'
     os.makedirs(paths_path, exist_ok=True)
@@ -86,23 +88,12 @@ def generate_scatter_plots(
     start = int((1-ratio)*n_frames)
     idxs = np.arange(start, n_frames, frame_skip)
     # Prepare the figure and axis for Matplotlib
-    fig, ax = plt.subplots(figsize=(8, 8))
+    
+    fig, ax = plt.subplots(figsize=(8, 8), dpi=dpi)
     ax.set_xlim(0, size)
     ax.set_ylim(0, size)
-    #s = axis_units_to_points(diameter, fig, ax)
+    s = dpi*diameter*8/size
     order = int(n_frames//frame_skip + 1)
-
-    if color_squeme == 'hexagonal':
-    # Create a ScalarMappable object for the colorbar
-        sm = plt.cm.ScalarMappable(
-            cmap='magma',
-            norm=plt.Normalize(vmin=0, vmax=1)
-        )
-        sm.set_array([])  # Set the array for the colorbar
-    
-        # Add the colorbar to the figure
-        cbar = plt.colorbar(sm, ax=ax)
-        cbar.set_label(r'$|q_6|^2$') 
 
     # Iterate over each frame
     for i in tqdm(idxs, leave=False):
@@ -113,13 +104,10 @@ def generate_scatter_plots(
         ax.set_ylim(0, size)
         # Calculate CoM s.t. PBCs
         CoM = center_of_mass_PBC(data[i], size)
-        if color_squeme != 'hexagonal':
-            colors = np.linspace(0, 1, data.shape[1])
-            ax.scatter(data[i, :, 0], data[i, :, 1], c=colors)#[i], cmap=cmr.pride, vmin=-np.pi, vmax=np.pi)
-            ax.scatter(CoM[0], CoM[1], c='red', s=100, marker='1', label='CoM')
-            ax.legend(loc='upper right')
-        else:
-            ax.scatter(data[i, :, 0], data[i, :, 1], c=colors[i], cmap='magma', vmin=0, vmax=1)
+        colors = np.linspace(0, 1, data.shape[1])
+        ax.scatter(data[i, :, 0], data[i, :, 1], c=colors, s=s)#[i], cmap=cmr.pride, vmin=-np.pi, vmax=np.pi)
+        ax.scatter(CoM[0], CoM[1], c='red', s=100, marker='1', label='CoM')
+        ax.legend(loc='upper right')
         fig.savefig(f'{paths_path}/path_step_{i:4}.png')
     plt.close(fig)
 
@@ -148,7 +136,6 @@ def pair_distances(states, size):
         distances[k] = dist
 
     return distances.flatten()
-
 
 
 def plot_pair_correlation(ax, states, size, D, vision_range, d0=None):
@@ -238,12 +225,18 @@ def plot_order_params(ax, polar_order):
     ax.set_ylim(0., 1.0)
 
 def plot_reward_variance(ax, rewards, time_window, n_agents):
-    reward_window = rewards.reshape(-1, time_window*n_agents)
+    rewards = rewards.reshape(-1, n_agents)
+
+    t = agent_mean_reward.shape(0)
+    
     variances = np.var(reward_window, axis=1)
     ax.plot(variances)
     ax.set_title(f'Reward Variance with Time Window {time_window}')
     
-
+def plot_obs_correlation(ax, observations, n_agents):
+    observations = observations.reshape(-1, n_agents)
+    pass
+    
 
 if __name__ == '__main__':
     print('Starting Plotting')

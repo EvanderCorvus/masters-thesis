@@ -62,7 +62,12 @@ function apply_angle_periodicity(x::Float64)::Float64
     return mod2pi(x) - π
 end
 
-function calculate_agent_size(particle_diameter, env_size, video_resolution=(800, 800), scale_factor=1.0)
+function calculate_agent_size(
+    particle_diameter, 
+    env_size, 
+    video_resolution=(800, 800), 
+    scale_factor=1.0
+    )
     # Handle different input types for env_size
     if isa(env_size, Number)
         env_width, env_height = env_size, env_size

@@ -62,7 +62,7 @@ for _ in 1:config[:n_episodes]
     model,
     config[:n_steps] * config[:act_frequency];
     adata=adata, when=config[:act_frequency],
-    showprogress=true,
+    # showprogress=true,
   )
   push!(results, adf)
   reset!(model)
@@ -83,7 +83,7 @@ adf, mdf = run!(
   model,
   config[:test_steps] * config[:act_frequency];
   adata=adata, mdata=mdata, when=config[:act_frequency],
-  showprogress=true,
+  # showprogress=true,
 )
 
 CSV.write(log_path * "test_data.csv", adf)
@@ -99,5 +99,3 @@ end
 
 close(logger)
 println("Done plotting for $(config[:reward_type]) with subtype $(config[:reward_subtype]) in experiment $exp_id !")
-
-
