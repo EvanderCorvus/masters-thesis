@@ -156,7 +156,8 @@ function maxmin(;
     lambda1::Float64,
     lambda2::Float64,
     kwargs...):: Float64
-    return lambda_1/lambda_2
+    return lambda1/lambda2
+end
 
 
 function determinant(;
