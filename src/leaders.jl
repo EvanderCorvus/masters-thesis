@@ -55,7 +55,7 @@ leaders = Dict(
 )
 
 model = initialize_model_only_leaders(; leaders=leaders, config...)
-adata = [:prev_reward]
+adata = [:prev_reward, :prev_obs]
 results = DataFrame[]
 for _ in 1:config[:n_episodes]
   adf, _ = run!(

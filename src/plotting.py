@@ -92,7 +92,7 @@ def generate_scatter_plots(
     fig, ax = plt.subplots(figsize=(8, 8), dpi=dpi)
     ax.set_xlim(0, size)
     ax.set_ylim(0, size)
-    s = dpi*diameter*8/size
+    s = dpi*diameter*8
     order = int(n_frames//frame_skip + 1)
 
     # Iterate over each frame
@@ -224,18 +224,29 @@ def plot_order_params(ax, polar_order):
     ax.set_xlabel('Step')
     ax.set_ylim(0., 1.0)
 
-def plot_reward_variance(ax, rewards, time_window, n_agents):
-    rewards = rewards.reshape(-1, n_agents)
+def plot_reward_variance(ax, rewards, time_window):
+    T, N = rewards.shape
+    mean_variances = np.zeros(T-time_window)
+    for t in range(T-time_window):
+        subset = rewards[t:t+time_window, :]
+        variances = np.var(subset, axis=0, ddof=1)
+        mean_variances[t] = variances.mean()
+    
+    ax.plot(mean_variances)
+    ax.set_title(r'$\sigma^2_R$' + f'; Time Window: {time_window}')
+    
+def plot_obs_correlation(ax, observations):
+    t, N, d = observations.shape
+    flat_obs = observations.reshape(t, N*d)
+    correlations = np.array([
+        np.corrcoef(flat_obs[t], flat_obs[t+1])[0, 1]
+        for t in range(t - 1)
+    ])
+    ax.plot(correlations)
+    ax.set_title('Observation Autocorrelation')
+    ax.set_xlabel('Step')
+    ax.set_ylim(-1., 1.)
 
-    t = agent_mean_reward.shape(0)
-    
-    variances = np.var(reward_window, axis=1)
-    ax.plot(variances)
-    ax.set_title(f'Reward Variance with Time Window {time_window}')
-    
-def plot_obs_correlation(ax, observations, n_agents):
-    observations = observations.reshape(-1, n_agents)
-    pass
     
 
 if __name__ == '__main__':
@@ -271,7 +282,7 @@ if __name__ == '__main__':
     adata = pd.read_csv(f'{exp_dir}{mode}_data.csv')
     mdata = pd.read_csv(f'{exp_dir}{mode}_metrics.csv')
     
-    train_rewards = train_adata['prev_reward'].values
+    train_rewards = np.reshape(train_adata['prev_reward'].values, (-1, config['n_leaders']))
     time = adata['time'].values
     states = np.array(adata['pos'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], 2))
     orientations = np.reshape(adata['orientation'].values, (-1, config['n_leaders']))
@@ -279,10 +290,11 @@ if __name__ == '__main__':
     observations = np.array(adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], config['obs_dim']))
     polar_order = mdata['model_polar_order'].values
 
+    ### Reformat Data
     mean_rewards = rewards.mean(axis=1)
     stds = rewards.std(axis=1)
-    
-
+    rewards = rewards[1:]
+    observations = observations[1:]
     max_dist = np.sqrt((config['env_size']**2)/2 )
 
     #### PLOTTING ####
@@ -296,7 +308,7 @@ if __name__ == '__main__':
         min(config['vision_range'], max_dist),
         None
         )
-    plot_jensen_shannon(axs[2, 1], states, config['env_size'], exp_dir)
+    # plot_jensen_shannon(axs[2, 1], states, config['env_size'], exp_dir)
     #plot_clusters(axs[0, 1], states, config['sigma'])
     plot_global_shape_and_alignment(
         axs[0, 1],
@@ -308,7 +320,8 @@ if __name__ == '__main__':
     )
     plot_reward(axs[1, 0], mean_rewards, stds) 
     plot_order_params(axs[1, 1], polar_order)
-    # plot_reward_variance(axs[2, 0], train_rewards, 10, config['n_leaders'])
+    plot_reward_variance(axs[2, 0], train_rewards, 10)
+    plot_obs_correlation(axs[2, 1], observations)
     
     plt.tight_layout()
     plt.savefig(f'{exp_dir}{mode}_plots.png')
