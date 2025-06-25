@@ -79,7 +79,6 @@ def generate_scatter_plots(
         colors,
         color_squeme,
         ratio=1.,
-        dpi = 100
     ):
     paths_path = path+'/paths'
     os.makedirs(paths_path, exist_ok=True)
@@ -89,10 +88,13 @@ def generate_scatter_plots(
     idxs = np.arange(start, n_frames, frame_skip)
     # Prepare the figure and axis for Matplotlib
     
-    fig, ax = plt.subplots(figsize=(8, 8), dpi=dpi)
+    fig, ax = plt.subplots(figsize=(8, 8))
     ax.set_xlim(0, size)
     ax.set_ylim(0, size)
-    s = dpi*diameter*8
+
+    bbox = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
+    ax_width_in = bbox.width
+    s = (diameter*ax_width_in/size*72)**2
     order = int(n_frames//frame_skip + 1)
 
     # Iterate over each frame
