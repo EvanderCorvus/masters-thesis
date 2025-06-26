@@ -91,10 +91,10 @@ function _get_reward_moment_of_inertia(
     @assert eig.values[2] > 0.0 "$local_moment_of_inertia"
     eigenvector = eig.vectors[:, argmax(eig.values)]
 
-    # if eigenvector[1] < 0
-    #     eigenvector[1] *= -1
-    #     eigenvector[2] *= -1
-    # end
+    if eigenvector[1] < 0
+        eigenvector[1] *= -1
+        eigenvector[2] *= -1
+    end
     # Compute the angle between the eigenvector and the orientation vector
 
     eigenvector_angle = atan(eigenvector[2], eigenvector[1])
@@ -135,7 +135,11 @@ function generate_reward_func(
         "ev_ratio_exp" => ev_ratio_exp,
         "shifted_ev_ratio_lorentz" => shifted_ev_ratio_lorentz,
         "determinant" => determinant,
-        "maxmin" => maxmin
+        "maxmin" => maxmin,
+        "cos_lambda1" => cos_lambda1,
+        "sin_lambda1" => sin_lambda1,
+        "ev_ratio_expv2" => ev_ratio_expv2,
+        "sin_expv2_prod" => sin_exp_prod,
     )
     return function_dict[type]
 end
@@ -152,6 +156,14 @@ function custom_cos(;
     return cos(phi)
 end
 
+function sin_lambda1(;
+    phi::Float64,
+    lambda1::Float64,
+    kwargs...,
+)::Float64
+    return sin(phi) * lambda1
+end
+
 function maxmin(;
     lambda1::Float64,
     lambda2::Float64,
@@ -159,6 +171,13 @@ function maxmin(;
     return lambda1/lambda2
 end
 
+function cos_lambda1(;
+    phi::Float64,
+    lambda1::Float64,
+    kwargs...,
+)::Float64
+    return  cos(phi) * lambda1 
+end
 
 function determinant(;
     lambda1::Float64,
@@ -196,6 +215,19 @@ function ev_ratio_exp(;
     exp_factor = exp(-decay_factor * ev_factor_deviation)
     return exp_factor
 end
+
+function ev_ratio_expv2(;
+    lambda1::Float64,
+    lambda2::Float64,
+    decay_factor::Float64,
+    kwargs...,
+)::Float64
+
+    ev_factor = (lambda2 / lambda1)^2
+    exp_factor = exp(-decay_factor * ev_factor)
+    return exp_factor
+end
+
 
 function ev_ratio_lorentz(;
     lambda1::Float64,
@@ -321,6 +353,23 @@ function sin_exp_prod(;
     return exp_factor * sinus
 end
 
+function sin_expv2_prod(;
+        phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    exp_factor = ev_ratio_expv2(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        decay_factor=decay_factor,
+    )
+    sinus = sin(phi)
+
+    return exp_factor * sinus
+end
 
 function cos2_exp_prod(;
     phi::Float64,

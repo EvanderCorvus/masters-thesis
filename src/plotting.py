@@ -239,9 +239,9 @@ def plot_reward_variance(ax, rewards, time_window):
     
 def plot_obs_correlation(ax, observations):
     t, N, d = observations.shape
-    flat_obs = observations.reshape(t, N*d)
+    # flat_obs = observations.reshape(t, N*d)
     correlations = np.array([
-        np.corrcoef(flat_obs[t], flat_obs[t+1])[0, 1]
+        np.corrcoef(observations[t], observations[t+1], rowvar=False)[0, 1]
         for t in range(t - 1)
     ])
     ax.plot(correlations)
@@ -287,9 +287,13 @@ if __name__ == '__main__':
     train_rewards = np.reshape(train_adata['prev_reward'].values, (-1, config['n_leaders']))
     time = adata['time'].values
     states = np.array(adata['pos'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], 2))
+
     orientations = np.reshape(adata['orientation'].values, (-1, config['n_leaders']))
     rewards = np.reshape(adata['prev_reward'].values, (-1, config['n_leaders']))
-    observations = np.array(adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], config['obs_dim']))
+    try:
+        observations = np.array(train_adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], config['obs_dim']))
+    except:
+        observations = np.array(adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], config['obs_dim']))
     polar_order = mdata['model_polar_order'].values
 
     ### Reformat Data
