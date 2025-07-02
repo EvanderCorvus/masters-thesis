@@ -128,6 +128,14 @@ function agent_step!(agent, model, ::Leader)
                     ev_factor=model.ev_factor,
                     decay_factor=model.decay_factor,
                 )
+            elseif model.reward_type == "rotation"
+                reward = _get_reward_rotation(
+                    nns,
+                    agent.orientation,
+                    model.env_size,
+                    model.reward_function,
+                    model.reward_scale;
+                )
             else
                 error("Unknown reward type: $(model.reward_type)")
             end

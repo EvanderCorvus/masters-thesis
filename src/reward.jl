@@ -1,6 +1,6 @@
 using Statistics
 using LsqFit
-
+using utils
 
 function init_reward_function(
     reward_type::String,
@@ -61,7 +61,7 @@ function _get_reward_moment_of_inertia(
 )::Float64
     n_neighbors = size(nns, 1)
     # Check if Agent is isolated
-    if n_neighbors < 2
+    if n_neighbors <= 2
         return reward = -0.5 * reward_scale
     end
     local_moment_of_inertia = zeros(2, 2)
@@ -140,8 +140,40 @@ function generate_reward_func(
         "sin_lambda1" => sin_lambda1,
         "ev_ratio_expv2" => ev_ratio_expv2,
         "sin_expv2_prod" => sin_exp_prod,
+        "cos_expv2_prod" => cos_exp_prod,
+        "identity" => trivial,
     )
     return function_dict[type]
+end
+
+function _get_reward_rotation(
+    nns::Matrix{Float64},
+    orientation::Float64,
+    env_size::Float64,
+    reward_function::Function,
+    reward_scale::Float64;
+    kwargs...
+)::Float64
+    
+    n_neighbors = size(nns, 1)
+    # Check if Agent is isolated
+    if n_neighbors < 2
+        return reward = -0.5 * reward_scale
+    end
+    y, x = sincos(orientation)
+    center_of_mass = center_of_mass_PBC(nns, env_size)
+    center_of_mass /= norm(center_of_mass)
+
+    rotational_order_param = x*center_of_mass[2] - y*center_of_mass[1]
+    reward = reward_scale*reward_function(rotational_order_param;)
+
+    return reward
+end
+
+function trivial(
+    x;
+    kwargs...)
+    return x
 end
 
 function custom_sin(;
@@ -223,9 +255,26 @@ function ev_ratio_expv2(;
     kwargs...,
 )::Float64
 
-    ev_factor = (lambda2 / lambda1)^2
+    ev_factor = (lambda2 / lambda1)
     exp_factor = exp(-decay_factor * ev_factor)
     return exp_factor
+end
+
+function cos_expv2_prod(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    exp_factor = ev_ratio_expv2(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        decay_factor=decay_factor,
+    )
+    cosine = cos(phi)
+
+    return exp_factor * cosine
 end
 
 

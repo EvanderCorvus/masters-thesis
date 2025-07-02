@@ -235,7 +235,7 @@ def plot_reward_variance(ax, rewards, time_window):
         mean_variances[t] = variances.mean()
     
     ax.plot(mean_variances)
-    ax.set_title(r'$\sigma^2_R$' + f'; Time Window: {time_window}')
+    ax.set_title(r'$\langle\sigma^2_R\rangle$' + f'; Time Window: {time_window}')
     
 def plot_obs_correlation(ax, observations):
     t, N, d = observations.shape
