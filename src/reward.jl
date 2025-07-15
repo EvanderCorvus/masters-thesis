@@ -1,6 +1,6 @@
 using Statistics
 using LsqFit
-using utils
+include("utils.jl")
 
 function init_reward_function(
     reward_type::String,
@@ -139,9 +139,10 @@ function generate_reward_func(
         "cos_lambda1" => cos_lambda1,
         "sin_lambda1" => sin_lambda1,
         "ev_ratio_expv2" => ev_ratio_expv2,
-        "sin_expv2_prod" => sin_exp_prod,
-        "cos_expv2_prod" => cos_exp_prod,
+        "sin_expv2_prod" => sin_expv2_prod,
+        "cos_expv2_prod" => cos_expv2_prod,
         "identity" => trivial,
+        "asymmetry" => asymmetry,
     )
     return function_dict[type]
 end
@@ -161,7 +162,7 @@ function _get_reward_rotation(
         return reward = -0.5 * reward_scale
     end
     y, x = sincos(orientation)
-    center_of_mass = center_of_mass_PBC(nns, env_size)
+    center_of_mass = env_size/sqrt(2)*center_of_mass_PBC(nns, env_size)
     center_of_mass /= norm(center_of_mass)
 
     rotational_order_param = x*center_of_mass[2] - y*center_of_mass[1]
@@ -180,6 +181,14 @@ function custom_sin(;
     phi::Float64,
     kwargs...)
     return sin(phi)
+end
+
+function asymmetry(;
+    lambda1::Float64,
+    lambda2::Float64,
+    kwargs...,
+)::Float64
+    return (lambda1 - lambda2) / (lambda1 + lambda2)
 end
 
 function custom_cos(;
@@ -291,6 +300,16 @@ function ev_ratio_lorentz(;
     return shape_factor
 end
 
+function ev_ratio_lorentzv2(;
+    lambda1::Float64,
+    lambda2::Float64,
+    decay_factor::Float64,
+    kwargs...)
+    ratio = lambda2/lambda1
+    shape_factor = 1/(1+decay_factor*ratio)
+    return shape_factor
+end
+
 function shifted_ev_ratio_lorentz(;
     lambda1::Float64,
     lambda2::Float64,
@@ -362,6 +381,25 @@ function sin2_exp_prod(;
 
     return exp_factor * sin2
 end
+
+function sin_expv2_prod(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    exp_factor = ev_ratio_expv2(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        decay_factor=decay_factor,
+    )
+    sine = sin(phi)
+
+    return exp_factor * sine
+end
+
 
 function sin_exp_sum(;
     phi::Float64,

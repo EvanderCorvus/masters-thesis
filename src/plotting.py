@@ -98,7 +98,7 @@ def generate_scatter_plots(
     order = int(n_frames//frame_skip + 1)
 
     # Iterate over each frame
-    for i in tqdm(idxs, leave=False):
+    for i in idxs:
         ax.cla()
         ax.set_xlabel('x')
         ax.set_ylabel('y')
@@ -240,15 +240,25 @@ def plot_reward_variance(ax, rewards, time_window):
 def plot_obs_correlation(ax, observations):
     t, N, d = observations.shape
     # flat_obs = observations.reshape(t, N*d)
-    correlations = np.array([
-        np.corrcoef(observations[t], observations[t+1], rowvar=False)[0, 1]
-        for t in range(t - 1)
-    ])
-    ax.plot(correlations)
-    ax.set_title('Observation Autocorrelation')
+    # corr_coef = np.array([
+    #     np.corrcoef(observations[t], observations[t+1], rowvar=False)[0, 1]
+    #     for t in range(t - 1)
+    # ])
+    correlations = np.empty(t - 1)
+    for i in range(t-1):
+        similarities = np.empty(N)
+        for n in range(N):
+            similarities[n] = np.dot(observations[i, n], observations[i+1, n]) / (
+                np.linalg.norm(observations[i, n]) * np.linalg.norm(observations[i+1, n])
+            )
+        correlations[i] = np.mean(similarities)
+    
+    ax.plot(correlations, label='Cosine Similarity', alpha=0.5)
+    # ax.plot(corr_coef, label='Correlation Coefficient', alpha=0.5)
+    # ax.legend()
+    ax.set_title('Cosine Similarity between Obs')
     ax.set_xlabel('Step')
     ax.set_ylim(-1., 1.)
-
     
 
 if __name__ == '__main__':
@@ -343,6 +353,5 @@ if __name__ == '__main__':
         config['reward_type']
     )
     make_animation(exp_dir, config['frame_rate'], f'{mode}_paths')
-    #    observations = np.load(f'{exp_dir}/test_obs.npy')
 
     print(f'done with {mode} plotting')
