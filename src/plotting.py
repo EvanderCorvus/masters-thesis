@@ -253,7 +253,7 @@ def plot_obs_correlation(ax, observations):
             )
         correlations[i] = np.mean(similarities)
     
-    ax.plot(correlations, label='Cosine Similarity', alpha=0.5)
+    ax.plot(correlations, label='Cosine Similarity')
     # ax.plot(corr_coef, label='Correlation Coefficient', alpha=0.5)
     # ax.legend()
     ax.set_title('Cosine Similarity between Obs')

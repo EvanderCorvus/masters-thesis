@@ -54,9 +54,8 @@ leaders = Dict(
   for i in 1:config[:n_leaders]
 )
 
-model = initialize_model_only_leaders(; leaders=leaders, config...)
+model = initialize_model(; leaders=leaders, config...)
 adata = [:prev_reward, :prev_obs]
-results = DataFrame[]
 
 @showprogress for i in 1:config[:n_episodes]
   adf, _ = run!(
@@ -65,7 +64,7 @@ results = DataFrame[]
     adata=adata, when=config[:act_frequency],
     # showprogress=true,
   )
-  # push!(results, adf)
+
   flag = i != 1
   CSV.write(log_path * "train_data.csv", adf; append=flag)
   
@@ -75,10 +74,8 @@ results = DataFrame[]
   end
 end
 
-#combined_results = vcat(results...)
-#CSV.write(log_path * "train_data.csv", combined_results)
 
-model = initialize_model_only_leaders(; leaders=leaders, train_flag=false, config...)
+model = initialize_model(; leaders=leaders, train_flag=false, config...)
 agent_size = calculate_agent_size(config[:sigma], config[:env_size])
 adata = [:pos, :orientation, :prev_reward, :prev_obs]
 mdata = [model_polar_order]
