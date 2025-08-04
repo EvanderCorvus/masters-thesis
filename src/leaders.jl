@@ -49,10 +49,19 @@ end
 logger = TBLogger(log_path, tb_append)
 global_logger(logger)
 
-leaders = Dict(
-  i => torch.compile(SoftActorCritic(Dict(config)))
-  for i in 1:config[:n_leaders]
-)
+if !config[:load_model]
+  leaders = Dict(
+    i => torch.compile(SoftActorCritic(Dict(config)))
+    for i in 1:config[:n_leaders]
+  )
+  else
+    load_path = experiments_path * "leaders/" * config[:reward_type]*"/"*
+      config[:reward_subtype] * "/" * string(config[:load_exp_id]) * "/agents/"
+    leaders = Dict(
+      i => torch.load(load_path * string(i) * ".pth")
+      for i in 1:config[:n_leaders]
+    )
+end
 
 model = initialize_model(; leaders=leaders, config...)
 adata = [:prev_reward, :prev_obs]

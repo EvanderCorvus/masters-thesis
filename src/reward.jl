@@ -91,10 +91,10 @@ function _get_reward_moment_of_inertia(
     @assert eig.values[2] > 0.0 "$local_moment_of_inertia"
     eigenvector = eig.vectors[:, argmax(eig.values)]
 
-    if eigenvector[1] < 0
-        eigenvector[1] *= -1
-        eigenvector[2] *= -1
-    end
+    # if eigenvector[1] < 0
+    #     eigenvector[1] *= -1
+    #     eigenvector[2] *= -1
+    # end
     # Compute the angle between the eigenvector and the orientation vector
 
     eigenvector_angle = atan(eigenvector[2], eigenvector[1])
@@ -139,7 +139,10 @@ function generate_reward_func(
         "cos_lambda1" => cos_lambda1,
         "sin_lambda1" => sin_lambda1,
         "ev_ratio_expv2" => ev_ratio_expv2,
+        "ev_ratio_lorentzv2" => ev_ratio_lorentzv2,
         "sin_expv2_prod" => sin_expv2_prod,
+        "sin_expv2_sum" => sin_expv2_sum,
+        "sin_lorentzv2_sum" => sin_lorentzv2_sum,
         "cos_expv2_prod" => cos_expv2_prod,
         "identity" => trivial,
         "asymmetry" => asymmetry,
@@ -162,7 +165,7 @@ function _get_reward_rotation(
         return reward = -0.5 * reward_scale
     end
     y, x = sincos(orientation)
-    center_of_mass = env_size/sqrt(2)*center_of_mass_PBC(nns, env_size)
+    center_of_mass = center_of_mass_PBC(nns, env_size)
     center_of_mass /= norm(center_of_mass)
 
     rotational_order_param = x*center_of_mass[2] - y*center_of_mass[1]
@@ -217,7 +220,7 @@ function cos_lambda1(;
     lambda1::Float64,
     kwargs...,
 )::Float64
-    return  cos(phi) * lambda1 
+    return cos(phi) * lambda1 
 end
 
 function determinant(;
@@ -285,6 +288,7 @@ function cos_expv2_prod(;
 
     return exp_factor * cosine
 end
+
 
 
 function ev_ratio_lorentz(;
@@ -400,6 +404,42 @@ function sin_expv2_prod(;
     return exp_factor * sine
 end
 
+function sin_expv2_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    exp_factor = ev_ratio_expv2(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        decay_factor=decay_factor,
+    )
+    sinus = sin(phi)
+
+    return exp_factor + sinus
+end
+
+function sin_lorentzv2_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    shape_factor = ev_ratio_lorentzv2(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        decay_factor=decay_factor,
+    )
+    sinus = sin(phi)
+
+    return shape_factor + sinus
+end
+
 
 function sin_exp_sum(;
     phi::Float64,
@@ -440,23 +480,7 @@ function sin_exp_prod(;
     return exp_factor * sinus
 end
 
-function sin_expv2_prod(;
-        phi::Float64,
-    lambda1::Float64,
-    lambda2::Float64,
-    ev_factor::Float64,
-    decay_factor::Float64,
-)::Float64
 
-    exp_factor = ev_ratio_expv2(
-        lambda1=lambda1,
-        lambda2=lambda2,
-        decay_factor=decay_factor,
-    )
-    sinus = sin(phi)
-
-    return exp_factor * sinus
-end
 
 function cos2_exp_prod(;
     phi::Float64,

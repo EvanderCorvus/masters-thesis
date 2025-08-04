@@ -65,7 +65,7 @@ def global_asymmetry(states, size, ev_factor, decay_factor):
     eigenvalues, eigenvectors = np.linalg.eigh(local_moment_of_inertia)
     
     eigenvec = eigenvectors[np.argmax(eigenvalues)]
-    if eigenvec[0] < 0: eigenvec*= -1
+    # if eigenvec[0] < 0: eigenvec*= -1
     deviation = 1 - max(eigenvalues)/(ev_factor*min(eigenvalues))
     return np.exp(-decay_factor*deviation**2), np.atan2(eigenvec[1], eigenvec[0])
 
@@ -204,7 +204,7 @@ def plot_global_shape_and_alignment(
         alignment[i] = np.cos(ali-orientation[i].mean())
     ax.plot(asymmetry, label='Global asymmetry')
     ax.plot(alignment, label='Global alignment (cosine)')
-    ax.set_xlabel('Time Step')
+    ax.set_xlabel('Test Step')
     ax.legend()
 
 
@@ -213,7 +213,7 @@ def plot_reward(ax, rewards, stds): #, path
     ax.plot(rewards)
     ax.fill_between(np.arange(len(rewards)), rewards-stds, rewards+stds, alpha=0.5)
     ax.set_ylabel('Reward')
-    ax.set_xlabel('Step')
+    ax.set_xlabel('Test Step')
     # ax.set_ylim(-0.55, 0.55)
     #fig.savefig(f'{path}/reward.png')
     #plt.close(fig)
@@ -223,7 +223,7 @@ def plot_order_params(ax, polar_order):
 
     ax.plot(polar_order, label='Polar Order')
     ax.set_ylabel('Polar Order')
-    ax.set_xlabel('Step')
+    ax.set_xlabel('Test Step')
     ax.set_ylim(0., 1.0)
 
 def plot_reward_variance(ax, rewards, time_window):
@@ -235,6 +235,7 @@ def plot_reward_variance(ax, rewards, time_window):
         mean_variances[t] = variances.mean()
     
     ax.plot(mean_variances)
+    ax.set_xlabel('Train Step')
     ax.set_title(r'$\langle\sigma^2_R\rangle$' + f'; Time Window: {time_window}')
     
 def plot_obs_correlation(ax, observations):
@@ -257,7 +258,7 @@ def plot_obs_correlation(ax, observations):
     # ax.plot(corr_coef, label='Correlation Coefficient', alpha=0.5)
     # ax.legend()
     ax.set_title('Cosine Similarity between Obs')
-    ax.set_xlabel('Step')
+    ax.set_xlabel('Train Step')
     ax.set_ylim(-1., 1.)
     
 
