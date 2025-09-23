@@ -50,22 +50,14 @@ function _get_reward_curvature(
     return reward
 end
 
-
-function _get_reward_moment_of_inertia(
-    nns::Array{Float64,2},
-    orientation::Float64,
+function compute_moment_of_inertia(
+    nns::Matrix{Float64},
     env_size::Float64,
-    reward_function::Function,
-    reward_scale::Float64;
-    kwargs...
-)::Float64
+)::Matrix{Float64}
+
     n_neighbors = size(nns, 1)
-    # Check if Agent is isolated
-    if n_neighbors <= 2
-        return reward = -0.5 * reward_scale
-    end
     local_moment_of_inertia = zeros(2, 2)
-    center_of_mass = center_of_mass_PBC(nns, env_size)
+    center_of_mass = mean(nns, dims=1)[:] #NOT PBC because frame of reference is local
 
     # Compute moment of inertia for the particle istelf
     r2 = norm(center_of_mass)^2
@@ -85,6 +77,26 @@ function _get_reward_moment_of_inertia(
     local_moment_of_inertia[2, 1] = local_moment_of_inertia[1, 2]
     # Add small perturbation to avoid singularity
     local_moment_of_inertia += eps() * I
+
+    return local_moment_of_inertia
+end
+
+
+function _get_reward_moment_of_inertia(
+    nns::Array{Float64,2},
+    orientation::Float64,
+    env_size::Float64,
+    reward_function::Function,
+    reward_scale::Float64;
+    kwargs...
+)::Float64
+
+    n_neighbors = size(nns, 1)
+    if n_neighbors <= 2
+        return reward = -0.5 * reward_scale
+    end
+
+    local_moment_of_inertia = compute_moment_of_inertia(nns, env_size)
 
     eig = eigen(Symmetric(local_moment_of_inertia))
     @assert eig.values[1] > 0.0 "$local_moment_of_inertia"

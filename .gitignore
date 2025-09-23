@@ -16,3 +16,4 @@ benchmark_results.png
 multi-train.sh
 plotting.sh
 v2tensorboard.sh
+config_sinexpv2.json
