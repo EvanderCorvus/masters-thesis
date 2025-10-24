@@ -24,6 +24,7 @@ function model_polar_order(model)
     return global_polar_order(orientations)
 end
 
+
 function model_rewards(model)
     rewards = [agent.reward for agent in allagents(model) if agent isa Leader]
     return mean(rewards), std(rewards)
@@ -107,6 +108,11 @@ function parse_commandline()
 
         "--reward_subtype", "-s"
         help = "Subtype of reward"
+        arg_type = String
+        default = nothing
+
+        "--exp_id", "-e"
+        help = "Experiment ID"
         arg_type = String
         default = nothing
 

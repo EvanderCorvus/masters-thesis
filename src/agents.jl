@@ -53,13 +53,13 @@ function agent_step!(agent, model)
         crowdedness = zeros(Float64, 6)
         reward = 0.0
         nns = Matrix{Float64}(undef, 2, 0)
-        # local_orientation = [agent.orientation]
+        local_orientation = [agent.orientation]
 
         for neighbor in nearby_agents(agent, model, agent.vision_range)
             delta = neighbor.pos - agent.pos
             relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
             nns = hcat(nns, relative_vector)
-            # local_orientation = vcat(local_orientation, neighbor.orientation)
+            local_orientation = vcat(local_orientation, neighbor.orientation)
 
             d = norm(relative_vector) + eps()
             theta = atan(relative_vector[2], relative_vector[1]) # - agent.orientation
@@ -69,11 +69,11 @@ function agent_step!(agent, model)
         end
 
         # Compute Action
-        # relative_orientation = mean(exp.(1im .* local_orientation))
-        # relative_vector = [real(relative_orientation), imag(relative_orientation)]
+        relative_orientation = mean(exp.(1im .* local_orientation))
+        relative_vector = [real(relative_orientation), imag(relative_orientation)]
         
-        # obs = vcat(crowdedness, relative_vector)
-        obs = crowdedness
+        obs = vcat(crowdedness, relative_vector)
+        # obs = crowdedness
         
         if agent.step_count >= agent.batch_size || !model.train_flag
             action = @pycall agent.model.act(obs)::Vector{Float32}

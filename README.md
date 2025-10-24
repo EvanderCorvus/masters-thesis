@@ -1,6 +1,10 @@
 # JuliaAgents
+## TODO
+- ev_ratio_lorentz for factor = 1 seems to work, next is to test for more agents and then test for other ev-factors.
+
 ## Roadmap
 - Simulation is slower than in the other repo, which is odd becausse when no training that is incredibly fast but if two are training it takes 10x longer than in the other repo!
+
 ## Benchmarks
 ### Mini Episode
 5 Actions after filling batch size.

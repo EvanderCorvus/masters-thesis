@@ -47,8 +47,10 @@ def center_of_mass_PBC(states, size):
         center_of_mass[i] = size*phi/(2*np.pi)
     return center_of_mass
 
+# Function below probably has a bug
 @njit
 def global_asymmetry(states, size, ev_factor, decay_factor):
+    
     origin = center_of_mass_PBC(states, size)
     relative_vectors = relative_vectors_pbs(states, size, origin)
     n_agents = states.shape[0]
@@ -144,7 +146,7 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=None):
     # Assume that equilibrium is reached after a third of the simulation
     distances = pair_distances(states[states.shape[0] // 3:], size)
     mask = distances < size/2
-    #fig, ax = plt.subplots()
+
     sns.histplot(distances[mask], ax=ax, kde=True, stat='density')
     ax.set_xlabel(r'$r$')
     ax.set_ylabel(r'$g(r)$')
@@ -154,10 +156,7 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=None):
         ax.axvline(vision_range, color='b', linestyle='--', label='Vision Range')
     if d0 is not None:
         ax.axvline(d0, color='r', linestyle='--', label='d0')
-
     ax.legend()
-    # fig.savefig(f'{path}/pair_correlation.png')
-    # plt.close(fig)
 
 
 def plot_jensen_shannon(ax, states, size, path):
@@ -208,15 +207,18 @@ def plot_global_shape_and_alignment(
     ax.legend()
 
 
-def plot_reward(ax, rewards, stds): #, path
-    #fig, ax = plt.subplots()
-    ax.plot(rewards)
-    ax.fill_between(np.arange(len(rewards)), rewards-stds, rewards+stds, alpha=0.5)
-    ax.set_ylabel('Reward')
-    ax.set_xlabel('Test Step')
-    # ax.set_ylim(-0.55, 0.55)
-    #fig.savefig(f'{path}/reward.png')
-    #plt.close(fig)
+def plot_reward(ax, rewards, stds, reward_scale):
+    reduced_rewards = rewards/reward_scale
+    ax.plot(reduced_rewards)
+    ax.fill_between(
+        np.arange(len(rewards)), 
+        reduced_rewards-stds, 
+        reduced_rewards+stds, 
+        alpha=0.5
+    )
+    ax.set_ylabel('Reduced Reward')
+    ax.set_xlabel('Time Step')
+    ax.set_title(f'Test Rewards with scaling {reward_scale}')
 
 
 def plot_order_params(ax, polar_order):
@@ -260,7 +262,12 @@ def plot_obs_correlation(ax, observations):
     ax.set_title('Cosine Similarity between Obs')
     ax.set_xlabel('Train Step')
     ax.set_ylim(-1., 1.)
-    
+
+def plot_desired_reward_goal(
+    ax,
+    reward_subtype: str
+):
+    if reward_subtype == 'asymmetry'
 
 if __name__ == '__main__':
     print('Starting Plotting')
@@ -315,7 +322,7 @@ if __name__ == '__main__':
     max_dist = np.sqrt((config['env_size']**2)/2 )
 
     #### PLOTTING ####
-    
+    # TODO: create plotting for relevant sizes (ev ratio, theta, ...) (is reward dependant).
     fig, axs = plt.subplots(3, 2, figsize=(10, 10))
     plot_pair_correlation(
         axs[0, 0],
@@ -327,15 +334,8 @@ if __name__ == '__main__':
         )
     # plot_jensen_shannon(axs[2, 1], states, config['env_size'], exp_dir)
     #plot_clusters(axs[0, 1], states, config['sigma'])
-    plot_global_shape_and_alignment(
-        axs[0, 1],
-        states,
-        orientations,
-        config.get('env_size', 1.0),
-        config.get('ev_factor', 2.0),
-        config.get('decay_factor', 1.0)
-    )
-    plot_reward(axs[1, 0], mean_rewards, stds) 
+
+    plot_reward(axs[1, 0], mean_rewards, stds, config['reward_scale']) 
     plot_order_params(axs[1, 1], polar_order)
     plot_reward_variance(axs[2, 0], train_rewards, 10)
     plot_obs_correlation(axs[2, 1], observations)

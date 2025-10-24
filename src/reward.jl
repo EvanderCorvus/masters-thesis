@@ -431,7 +431,7 @@ function sin_expv2_sum(;
     )
     sinus = sin(phi)
 
-    return exp_factor + sinus
+    return 0.5*exp_factor + 0.5*sinus
 end
 
 function sin_lorentzv2_sum(;
@@ -449,7 +449,7 @@ function sin_lorentzv2_sum(;
     )
     sinus = sin(phi)
 
-    return shape_factor + sinus
+    return 0.5*shape_factor + 0.5*sinus
 end
 
 
@@ -469,7 +469,7 @@ function sin_exp_sum(;
     )
     sinus = sin(phi)
 
-    return exp_factor + sinus
+    return 0.5*exp_factor + 0.5*sinus
 end
 
 
@@ -529,7 +529,7 @@ function cos_exp_sum(;
     )
     cosinus = cos(phi)
 
-    return exp_factor + cosinus
+    return 0.5*exp_factor + 0.5*cosinus
 end
 
 function cos_exp_prod(;
@@ -567,7 +567,7 @@ function sin_lorentz_sum(;
     )
     sinus = sin(phi)
 
-    return shape_factor + sinus
+    return 0.5*shape_factor + 0.5*sinus
 end
 
 function sin2_lorentz_sum(;
@@ -586,7 +586,7 @@ function sin2_lorentz_sum(;
     )
     sin2 = sin(phi)^2
 
-    return shape_factor + sin2
+    return 0.5*shape_factor + 0.5*sin2
 end
 
 function sin2_lorentz_prod(;
