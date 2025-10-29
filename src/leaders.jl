@@ -17,17 +17,16 @@ include("utils.jl")
 DotEnv.load!(ENV["DOTENV_PATH"])
 experiments_path = ENV["exp_path"]
 tmp_path = ENV["tmp_path"]
-hparam_path = ENV["hparam_path"]
+configs_dir = ENV["configs_dir"]
 args = parse_commandline()
+@assert !isnothing(args["reward_subtype"])
 
-config = JSON.parsefile(hparam_path)
+config_path = configs_dir * string(args["reward_subtype"]) * ".json"
+config = JSON.parsefile(config_path)
 config = parse_hparams(config)
 
-if !isnothing(args["reward_type"])
-    config["reward_type"] = args["reward_type"]
-    @assert !isnothing(args["reward_subtype"]) "Please provide a reward subtype."
-    config["reward_subtype"] = args["reward_subtype"]
-end
+config["reward_type"] = args["reward_type"]
+config["reward_subtype"] = args["reward_subtype"]
 
 log_path = experiments_path * "leaders/" * config[:reward_type]*"/"
 if !isdir(log_path)
@@ -83,11 +82,10 @@ adata = [:prev_reward, :prev_obs]
   end
 end
 
-
 model = initialize_model(; leaders=leaders, train_flag=false, config...)
 agent_size = calculate_agent_size(config[:sigma], config[:env_size])
 adata = [:pos, :orientation, :prev_reward, :prev_obs]
-mdata = [model_polar_order]
+mdata = [model_polar_order, compute_agent_performance]
 
 adf, mdf = run!(
   model,
@@ -95,6 +93,13 @@ adf, mdf = run!(
   adata=adata, mdata=mdata, when=config[:act_frequency],
   # showprogress=true,
 )
+
+# Extract each tuple element while preserving the nested list structure
+mdf.theta = [getindex.(agent_list, 1) for agent_list in mdf.compute_agent_performance]
+mdf.lambda1 = [getindex.(agent_list, 2) for agent_list in mdf.compute_agent_performance]
+mdf.lambda2 = [getindex.(agent_list, 3) for agent_list in mdf.compute_agent_performance]
+
+select!(mdf, Not(:compute_agent_performance))
 
 CSV.write(log_path * "test_data.csv", adf)
 CSV.write(log_path * "test_metrics.csv", mdf)

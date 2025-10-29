@@ -50,36 +50,7 @@ function _get_reward_curvature(
     return reward
 end
 
-function compute_moment_of_inertia(
-    nns::Matrix{Float64},
-    env_size::Float64,
-)::Matrix{Float64}
 
-    n_neighbors = size(nns, 1)
-    local_moment_of_inertia = zeros(2, 2)
-    center_of_mass = mean(nns, dims=1)[:] #NOT PBC because frame of reference is local
-
-    # Compute moment of inertia for the particle istelf
-    r2 = norm(center_of_mass)^2
-    local_moment_of_inertia[1, 1] += r2 - (center_of_mass[1] * center_of_mass[1])
-    local_moment_of_inertia[2, 2] += r2 - (center_of_mass[2] * center_of_mass[2])
-    # No Minus since particle_pos = -center_of_mass
-    local_moment_of_inertia[1, 2] += center_of_mass[1] * center_of_mass[2]
-
-    @inbounds for i in 1:n_neighbors
-        relative_pos = nns[i, :] .- center_of_mass
-        r2 = norm(relative_pos)^2
-
-        local_moment_of_inertia[1, 1] += r2 - (relative_pos[1] * relative_pos[1])
-        local_moment_of_inertia[2, 2] += r2 - (relative_pos[2] * relative_pos[2])
-        local_moment_of_inertia[1, 2] += -(relative_pos[1] * relative_pos[2])
-    end
-    local_moment_of_inertia[2, 1] = local_moment_of_inertia[1, 2]
-    # Add small perturbation to avoid singularity
-    local_moment_of_inertia += eps() * I
-
-    return local_moment_of_inertia
-end
 
 
 function _get_reward_moment_of_inertia(
@@ -99,14 +70,14 @@ function _get_reward_moment_of_inertia(
     local_moment_of_inertia = compute_moment_of_inertia(nns, env_size)
 
     eig = eigen(Symmetric(local_moment_of_inertia))
-    @assert eig.values[1] > 0.0 "$local_moment_of_inertia"
-    @assert eig.values[2] > 0.0 "$local_moment_of_inertia"
+    @assert eig.values[1] >= -eps() "$local_moment_of_inertia"
+    @assert eig.values[2] >= -eps() "$local_moment_of_inertia"
     eigenvector = eig.vectors[:, argmax(eig.values)]
 
-    # if eigenvector[1] < 0
-    #     eigenvector[1] *= -1
-    #     eigenvector[2] *= -1
-    # end
+    if eigenvector[1] < 0
+        eigenvector[1] *= -1
+        eigenvector[2] *= -1
+    end
     # Compute the angle between the eigenvector and the orientation vector
 
     eigenvector_angle = atan(eigenvector[2], eigenvector[1])

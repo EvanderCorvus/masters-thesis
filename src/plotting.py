@@ -233,7 +233,7 @@ def plot_reward_variance(ax, rewards, time_window):
     mean_variances = np.zeros(T-time_window)
     for t in range(T-time_window):
         subset = rewards[t:t+time_window, :]
-        variances = np.var(subset, axis=0, ddof=1)
+        variances = np.var(subset, axis=0)
         mean_variances[t] = variances.mean()
     
     ax.plot(mean_variances)
@@ -263,11 +263,84 @@ def plot_obs_correlation(ax, observations):
     ax.set_xlabel('Train Step')
     ax.set_ylim(-1., 1.)
 
-def plot_desired_reward_goal(
+def plot_moment_of_inertia_params(
     ax,
-    reward_subtype: str
+    thetas,
+    lambda1,
+    lambda2,
+    ev_factor=None
 ):
-    if reward_subtype == 'asymmetry'
+    thetas = np.where(thetas > np.pi, np.nan, thetas)
+    mean_thetas = np.nanmean(thetas, axis=1)
+    var_thetas = np.nanvar(thetas, axis=1)
+
+    ax2 = ax.twinx()
+    ax2.set_ylabel(r'$\langle \angle(\mathbf{e}, \mathbf{EV})\rangle$')
+    ax2.set_yticks(
+        [-np.pi, -np.pi/2, 0, np.pi/2, np.pi], 
+        labels=[r'$-\pi$', r'$-\frac{\pi}{2}$', '0', r'$\frac{\pi}{2}$', r'$\pi$']
+    )
+    ax2.plot(
+        mean_thetas, 
+        c='r'
+    )
+    ax2.fill_between(
+        np.arange(len(mean_thetas)), 
+        mean_thetas-var_thetas, 
+        mean_thetas+var_thetas, 
+        alpha=0.2,
+        color='r'
+    )
+    # ev_ratio = np.divide(lambda1, lambda2)
+    # ev_mean = np.nanmean(ev_ratio, axis=1)
+    # ev_variance = np.nanvar(ev_ratio, axis=1)
+
+    lambda1_mean = np.nanmean(lambda1, axis=1)
+    lambda2_mean = np.nanmean(lambda2, axis=1)
+
+    lambda1_variance = np.nanvar(lambda1, axis=1)
+    lambda2_variance = np.nanvar(lambda2, axis=1)
+
+    # ax.plot(
+    #     lambda1_mean, 
+    #     label=r'$\langle \lambda_1 \rangle$', 
+    #     c='b'
+    # )
+    # ax.fill_between(
+    #     np.arange(len(lambda1_mean)), 
+    #     lambda1_mean-lambda1_variance, 
+    #     lambda1_mean+lambda1_variance, 
+    #     alpha=0.2,
+    #     color='b'
+    # )
+    # ax.plot(
+    #     lambda2_mean,
+    #     label=r'$\langle \lambda_2 \rangle$',
+    #     c='g'
+    # )
+    # ax.fill_between(
+    #     np.arange(len(lambda2_mean)),
+    #     lambda2_mean-lambda2_variance,
+    #     lambda2_mean+lambda2_variance,
+    #     alpha=0.2,
+    #     color='g'
+    # )
+
+    ax.plot(
+        lambda1_mean/lambda2_mean,
+        label=r'$\langle \lambda_1 \rangle/\langle\lambda_2\rangle $',
+        c='g'
+    )
+
+    ax.set_ylabel('Eigenvalues')
+    ax.set_xlabel('Test Step')
+    ax.set_ylim(0., max(lambda1_mean/lambda2_mean)*1.5)
+
+    if ev_factor is not None:
+        ax.axhline(ev_factor, color='b', linestyle='--')#  label='Desired EV Ratio'
+    
+    ax.legend(loc='upper right', ncol=3)
+    
 
 if __name__ == '__main__':
     print('Starting Plotting')
@@ -313,6 +386,11 @@ if __name__ == '__main__':
     except:
         observations = np.array(adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], config['obs_dim']))
     polar_order = mdata['model_polar_order'].values
+    
+    # theta = np.array(mdata['theta'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
+    # lambda1 = np.array(mdata['lambda1'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
+    # lambda2 = np.array(mdata['lambda2'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
+    
 
     ### Reformat Data
     mean_rewards = rewards.mean(axis=1)
@@ -334,7 +412,29 @@ if __name__ == '__main__':
         )
     # plot_jensen_shannon(axs[2, 1], states, config['env_size'], exp_dir)
     #plot_clusters(axs[0, 1], states, config['sigma'])
-
+    rewards_with_ev_factor = [
+        "sin_exp_prod",
+        "cos_exp_prod",
+        "sin2_exp_prod",
+        "cos2_exp_prod",
+        "sin_exp_sum",
+        "cos_exp_sum",
+        "sin_lorentz_sum",
+        "sin2_lorentz_sum",
+        "sin2_lorentz_prod",
+        "ev_ratio_lorentz",
+        "ev_ratio_exp",
+        "shifted_ev_ratio_lorentz",
+        "harmonic_cos_exp",
+        "harmonic_sin_exp"
+    ]
+    # plot_moment_of_inertia_params(
+    #     axs[0, 1],
+    #     theta,
+    #     lambda1,
+    #     lambda2,
+    #     config['ev_factor'] if config['reward_subtype'] in rewards_with_ev_factor else None
+    # )
     plot_reward(axs[1, 0], mean_rewards, stds, config['reward_scale']) 
     plot_order_params(axs[1, 1], polar_order)
     plot_reward_variance(axs[2, 0], train_rewards, 10)

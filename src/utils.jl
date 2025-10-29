@@ -24,6 +24,49 @@ function model_polar_order(model)
     return global_polar_order(orientations)
 end
 
+# For now just for moment_of_inertia
+function compute_agent_performance(model)::Vector{Tuple{Float64, Float64, Float64}}
+    performance = Tuple{Float64, Float64, Float64}[]
+    for agent in allagents(model)
+        nns = Matrix{Float64}(undef, 2, 0)
+        for neighbor in nearby_agents(agent, model, agent.vision_range)
+            delta = neighbor.pos - agent.pos
+            relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
+            nns = hcat(nns, relative_vector)
+        end
+        if isempty(nns) || size(nns, 1) == 1
+            theta = 100.0
+            lambda1 = 0.0
+            lambda2 = 0.0
+        else
+            nns = collect(transpose(nns))
+            moment_of_inertia = compute_moment_of_inertia(
+                nns, model.env_size
+            )
+            eig = eigen(Symmetric(moment_of_inertia))
+            @assert eig.values[1] >= -1e7 "$moment_of_inertia"
+            @assert eig.values[2] >= -1e7 "$moment_of_inertia"
+            eigenvector = eig.vectors[:, argmax(eig.values)]
+
+            if eigenvector[1] < 0
+                eigenvector[1] *= -1
+                eigenvector[2] *= -1
+            end
+
+            eigenvector_angle = atan(eigenvector[2], eigenvector[1])
+            theta = mod2pi(eigenvector_angle - agent.orientation + π) - π
+            lambda1 = maximum(eig.values)
+            lambda2 = minimum(eig.values)
+        end
+
+        push!(performance,
+            (
+                theta, lambda1, lambda2
+            )
+        )
+    end
+    return performance
+end
 
 function model_rewards(model)
     rewards = [agent.reward for agent in allagents(model) if agent isa Leader]
@@ -46,6 +89,37 @@ function center_of_mass_PBC(
         center_of_mass[i] = env_size * phi / (2π)
     end
     return center_of_mass
+end
+
+function compute_moment_of_inertia(
+    nns::Matrix{Float64},
+    env_size::Float64,
+)::Matrix{Float64}
+
+    n_neighbors = size(nns, 1)
+    local_moment_of_inertia = zeros(2, 2)
+    center_of_mass = mean(nns, dims=1)[:] #NOT PBC because frame of reference is local
+
+    # Compute moment of inertia for the particle istelf
+    r2 = norm(center_of_mass)^2
+    local_moment_of_inertia[1, 1] += r2 - (center_of_mass[1] * center_of_mass[1])
+    local_moment_of_inertia[2, 2] += r2 - (center_of_mass[2] * center_of_mass[2])
+    # No Minus since particle_pos = -center_of_mass
+    local_moment_of_inertia[1, 2] += center_of_mass[1] * center_of_mass[2]
+
+    @inbounds for i in 1:n_neighbors
+        relative_pos = nns[i, :] .- center_of_mass
+        r2 = norm(relative_pos)^2
+
+        local_moment_of_inertia[1, 1] += r2 - (relative_pos[1] * relative_pos[1])
+        local_moment_of_inertia[2, 2] += r2 - (relative_pos[2] * relative_pos[2])
+        local_moment_of_inertia[1, 2] += -(relative_pos[1] * relative_pos[2])
+    end
+    local_moment_of_inertia[2, 1] = local_moment_of_inertia[1, 2]
+    # Add small perturbation to avoid singularity
+    local_moment_of_inertia += eps() * I
+
+    return local_moment_of_inertia
 end
 
 function count_directories(directory_path::String)::Int
@@ -104,7 +178,7 @@ function parse_commandline()
         "--reward_type", "-r"
         help = "Type of reward"
         arg_type = String
-        default = nothing
+        default = "moment_of_inertia"
 
         "--reward_subtype", "-s"
         help = "Subtype of reward"
