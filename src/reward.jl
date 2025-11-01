@@ -29,7 +29,7 @@ function _get_reward_curvature(
     kwargs...
 )::Float64
 
-    center_of_mass = center_of_mass_PBC(nns, env_size)
+    center_of_mass = mean(nns, dims=1)[:] #NOT PBC because frame of reference is local
     n_neighbors = size(nns, 1)
     @assert n_neighbors > 0
 
@@ -47,7 +47,7 @@ function _get_reward_curvature(
         desired_curvature=kwargs[:desired_curvature],
         decay_factor = kwargs[:decay_factor],
     )
-    return reward
+    return reward_scale * reward
 end
 
 function _get_reward_moment_of_inertia(

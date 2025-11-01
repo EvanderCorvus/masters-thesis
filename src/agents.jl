@@ -102,15 +102,19 @@ function agent_step!(agent, model)
                     decay_factor=model.decay_factor,
                 )
             elseif model.reward_type == "moment_of_inertia"
-                reward = _get_reward_moment_of_inertia(
-                    nns,
-                    agent.orientation,
-                    model.env_size,
-                    model.reward_function,
-                    model.reward_scale;
-                    ev_factor=model.ev_factor,
-                    decay_factor=model.decay_factor,
-                )
+                if size(nns, 2) == 2 # collinear points have infinite solutions
+                    reward = -0.5 * model.reward_scale
+                else
+                    reward = _get_reward_moment_of_inertia(
+                        nns,
+                        agent.orientation,
+                        model.env_size,
+                        model.reward_function,
+                        model.reward_scale;
+                        ev_factor=model.ev_factor,
+                        decay_factor=model.decay_factor,
+                    )
+                end
             elseif model.reward_type == "rotation"
                 reward = _get_reward_rotation(
                     nns,
