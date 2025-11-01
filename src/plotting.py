@@ -282,7 +282,8 @@ def plot_moment_of_inertia_params(
     )
     ax2.plot(
         mean_thetas, 
-        c='r'
+        c='r',
+        alpha=0.5,
     )
     ax2.fill_between(
         np.arange(len(mean_thetas)), 

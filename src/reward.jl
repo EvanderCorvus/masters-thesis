@@ -50,9 +50,6 @@ function _get_reward_curvature(
     return reward
 end
 
-
-
-
 function _get_reward_moment_of_inertia(
     nns::Array{Float64,2},
     orientation::Float64,
@@ -112,6 +109,7 @@ function generate_reward_func(
         "curv_exp" => curv_exp,
         "curv_lorentz" => curv_lorentz,
         "sin_lorentz_sum" => sin_lorentz_sum,
+        "cos_lorentz_sum" => cos_lorentz_sum,
         "sin2_lorentz_sum" => sin2_lorentz_sum,
         "sin2_lorentz_prod" => sin2_lorentz_prod,
         "ev_ratio_lorentz" => ev_ratio_lorentz,
@@ -540,6 +538,26 @@ function sin_lorentz_sum(;
 
     return 0.5*shape_factor + 0.5*sinus
 end
+
+function cos_lorentz_sum(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    shape_factor = ev_ratio_lorentz(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
+    cosine = cos(phi)
+
+    return 0.5*shape_factor + 0.5*cosine
+end
+
 
 function sin2_lorentz_sum(;
     phi::Float64,

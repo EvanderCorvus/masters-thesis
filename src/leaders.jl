@@ -25,8 +25,8 @@ config_path = configs_dir * string(args["reward_subtype"]) * ".json"
 config = JSON.parsefile(config_path)
 config = parse_hparams(config)
 
-config["reward_type"] = args["reward_type"]
-config["reward_subtype"] = args["reward_subtype"]
+config[:reward_type] = args["reward_type"]
+config[:reward_subtype] = args["reward_subtype"]
 
 log_path = experiments_path * "leaders/" * config[:reward_type]*"/"
 if !isdir(log_path)
