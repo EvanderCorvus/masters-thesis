@@ -88,7 +88,7 @@ function agent_step!(agent, model)
         end
 
         # Compute Reward
-        if isempty(nns) || size(nns, 1) == 1
+        if isempty(nns) || size(nns, 2) < 3
             reward = -0.5 * model.reward_scale
         else
             nns = collect(transpose(nns))
@@ -102,19 +102,15 @@ function agent_step!(agent, model)
                     decay_factor=model.decay_factor,
                 )
             elseif model.reward_type == "moment_of_inertia"
-                if size(nns, 2) == 2 # collinear points have infinite solutions
-                    reward = -0.5 * model.reward_scale
-                else
-                    reward = _get_reward_moment_of_inertia(
-                        nns,
-                        agent.orientation,
-                        model.env_size,
-                        model.reward_function,
-                        model.reward_scale;
-                        ev_factor=model.ev_factor,
-                        decay_factor=model.decay_factor,
-                    )
-                end
+                reward = _get_reward_moment_of_inertia(
+                    nns,
+                    agent.orientation,
+                    model.env_size,
+                    model.reward_function,
+                    model.reward_scale;
+                    ev_factor=model.ev_factor,
+                    decay_factor=model.decay_factor,
+                )
             elseif model.reward_type == "rotation"
                 reward = _get_reward_rotation(
                     nns,
