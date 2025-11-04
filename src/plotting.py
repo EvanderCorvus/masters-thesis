@@ -216,6 +216,7 @@ def plot_reward(ax, rewards, stds, reward_scale):
         reduced_rewards+stds, 
         alpha=0.5
     )
+    ax.set_ylim(-1.0, 1.0)
     ax.set_ylabel('Reduced Reward')
     ax.set_xlabel('Time Step')
     ax.set_title(f'Test Rewards with scaling {reward_scale}')
@@ -388,11 +389,10 @@ if __name__ == '__main__':
         observations = np.array(adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], config['obs_dim']))
     polar_order = mdata['model_polar_order'].values
     
-    # theta = np.array(mdata['theta'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
-    # lambda1 = np.array(mdata['lambda1'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
-    # lambda2 = np.array(mdata['lambda2'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
+    theta = np.array(mdata['theta'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
+    lambda1 = np.array(mdata['lambda1'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
+    lambda2 = np.array(mdata['lambda2'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
     
-
     ### Reformat Data
     mean_rewards = rewards.mean(axis=1)
     stds = rewards.std(axis=1)
@@ -421,6 +421,7 @@ if __name__ == '__main__':
         "sin_exp_sum",
         "cos_exp_sum",
         "sin_lorentz_sum",
+        "cos_lorentz_sum",
         "sin2_lorentz_sum",
         "sin2_lorentz_prod",
         "ev_ratio_lorentz",
@@ -429,13 +430,13 @@ if __name__ == '__main__':
         "harmonic_cos_exp",
         "harmonic_sin_exp"
     ]
-    # plot_moment_of_inertia_params(
-    #     axs[0, 1],
-    #     theta,
-    #     lambda1,
-    #     lambda2,
-    #     config['ev_factor'] if config['reward_subtype'] in rewards_with_ev_factor else None
-    # )
+    plot_moment_of_inertia_params(
+        axs[0, 1],
+        theta,
+        lambda1,
+        lambda2,
+        config['ev_factor'] if config['reward_subtype'] in rewards_with_ev_factor else None
+    )
     plot_reward(axs[1, 0], mean_rewards, stds, config['reward_scale']) 
     plot_order_params(axs[1, 1], polar_order)
     plot_reward_variance(axs[2, 0], train_rewards, 10)

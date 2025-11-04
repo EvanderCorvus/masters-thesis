@@ -26,14 +26,14 @@ logger = TBLogger(log_path, tb_append)
 global_logger(logger)
 
 leaders = Dict(
-    i => torch.load(log_path*"/agents/agent_"*string(i) * ".pth")
-    for i in 1:config[:n_leaders]
+  i => torch.load(log_path*"/agents/agent_"*string(i) * ".pth")
+  for i in 1:config[:n_leaders]
 )
 
 model = initialize_model(; leaders=leaders, train_flag=false, config...)
 agent_size = calculate_agent_size(config[:sigma], config[:env_size])
 adata = [:pos, :orientation, :prev_reward, :prev_obs]
-mdata = [model_polar_order]
+mdata = [model_polar_order, compute_agent_performance]
 
 adf, mdf = run!(
   model,
@@ -41,6 +41,13 @@ adf, mdf = run!(
   adata=adata, mdata=mdata, when=config[:act_frequency],
   showprogress=true,
 )
+
+# Extract each tuple element while preserving the nested list structure
+mdf.theta = [getindex.(agent_list, 1) for agent_list in mdf.compute_agent_performance]
+mdf.lambda1 = [getindex.(agent_list, 2) for agent_list in mdf.compute_agent_performance]
+mdf.lambda2 = [getindex.(agent_list, 3) for agent_list in mdf.compute_agent_performance]
+
+select!(mdf, Not(:compute_agent_performance))
 
 CSV.write(log_path * "/test_data.csv", adf)
 CSV.write(log_path * "/test_metrics.csv", mdf)
