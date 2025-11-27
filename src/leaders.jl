@@ -29,7 +29,7 @@ config["reward_subtype"] = args["reward_subtype"]
 
 cfg = parse_cfg(config)
 
-log_path = experiments_path * "leaders/" * cfg.reward_type*"/"
+log_path = experiments_path * cfg.reward_type*"/"
 if !isdir(log_path)
   mkdir(log_path)
 end
@@ -63,7 +63,7 @@ if !cfg.load_model
     for i in 1:current_n_leaders
   )
   else
-    load_path = experiments_path * "leaders/" * cfg.reward_type*"/"*
+    load_path = experiments_path * cfg.reward_type*"/"*
       cfg.reward_subtype * "/" * string(cfg.load_exp_id) * "/agents/"
     leaders = Dict(
       i => torch.load(load_path * string(i) * ".pth")

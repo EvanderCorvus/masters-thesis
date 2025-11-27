@@ -294,13 +294,13 @@ def plot_moment_of_inertia_params(
         alpha=0.2,
         color='r'
     )
-    # with np.errstate(divide='ignore', invalid='ignore'):
-    #     ev_ratio = np.divide(lambda1, lambda2)
-    # ev_mean = np.nanmean(ev_ratio, axis=1)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        ev_ratio = np.divide(lambda1, lambda2)
+    ev_mean = np.nanmean(ev_ratio, axis=1)
     # ev_variance = np.nanvar(ev_ratio, axis=1)
 
-    lambda1_mean = np.nanmean(lambda1, axis=1)
-    lambda2_mean = np.nanmean(lambda2, axis=1)
+    # lambda1_mean = np.nanmean(lambda1, axis=1)
+    # lambda2_mean = np.nanmean(lambda2, axis=1)
 
     # lambda1_variance = np.nanvar(lambda1, axis=1)
     # lambda2_variance = np.nanvar(lambda2, axis=1)
@@ -331,20 +331,20 @@ def plot_moment_of_inertia_params(
     # )
 
     ax.plot(
-        lambda1_mean/lambda2_mean,
-        label=r'$\langle \lambda_1\rangle /\langle\lambda_2\rangle $',
+        # lambda1_mean/lambda2_mean,
+        ev_mean,
+        label=r'$\langle \lambda_1 / \lambda_2\rangle $',#\rangle /\langle
         c='g'
     )
-
     ax.set_ylabel('Eigenvalues')
     ax.set_xlabel('Test Step')
-    ax.set_ylim(0., max(lambda1_mean/lambda2_mean)*1.5)
+    ax.set_ylim(0., max(ev_mean)*1.5)
 
     if ev_factor is not None:
         ax.axhline(ev_factor, color='b', linestyle='--')#  label='Desired EV Ratio'
     
     ax.legend(loc='upper right', ncol=3)
-    
+
 
 if __name__ == '__main__':
     print('Starting Plotting')
@@ -365,7 +365,7 @@ if __name__ == '__main__':
         # Delete the temporary directory
         os.remove(f"{tmp_dir}{args.job_id}.json")
     else:
-        exp_dir = os.getenv('exp_path')+f"leaders/{args.reward_type}/{args.reward_subtype}/{args.exp_id}/"
+        exp_dir = os.getenv('exp_path')+f"{args.reward_type}/{args.reward_subtype}/{args.exp_id}/"
 
     hparam_path = f'{exp_dir}config.json'
     with open(hparam_path, "r") as file:
@@ -416,7 +416,7 @@ if __name__ == '__main__':
         )
     # plot_jensen_shannon(axs[2, 1], states, config['env_size'], exp_dir)
     #plot_clusters(axs[0, 1], states, config['sigma'])
-    rewards_with_ev_factor = [
+    rewards_with_ev_factor = {
         "sin_exp_prod",
         "cos_exp_prod",
         "sin2_exp_prod",
@@ -434,7 +434,7 @@ if __name__ == '__main__':
         "harmonic_sin_exp",
         "harmonic_cos_lorentz",
         "harmonic_sin_lorentz"
-    ]
+    }
     plot_moment_of_inertia_params(
         axs[0, 1],
         theta,
