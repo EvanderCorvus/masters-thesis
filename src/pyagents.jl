@@ -232,7 +232,9 @@ class SoftActorCritic(nn.Module):
                 p_target.data.mul_(self.polyak_tau)
                 p_target.data.add_((1 - self.polyak_tau) * p.data)
 
-    def update(self, sample):
+    def update(self, replay_buffer):
+        sample, info = replay_buffer.sample(return_info=True)
+
         # Sample from the buffer
         if self.recurrent:
             state = sample['obs'].reshape(self.batch_size//self.slice_len, self.slice_len, -1).to(self.device)
@@ -292,8 +294,10 @@ class SoftActorCritic(nn.Module):
         
         # Ensure entropy coefficient is positive
         self.entropy_coeff = self.log_alpha.exp()
+
+        replay_buffer.update_priority(info["index"], td_error_batch)
         
-        return actor_loss.item(), critic_loss.item(), self.entropy_coeff.item()*mean_log_prob.item(), self.entropy_coeff.item(), td_error_batch
+        return actor_loss.item(), critic_loss.item(), self.entropy_coeff.item()*mean_log_prob.item(), self.entropy_coeff.item()
     
     def save(self, path, i):
         tr.save(self, f"{path}/agent_{i}.pth")

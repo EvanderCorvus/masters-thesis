@@ -16,6 +16,7 @@ import json
 from moviepy.video.io.ImageSequenceClip import ImageSequenceClip
 import pandas as pd
 import ast
+import h5py
 plt.rcParams['mathtext.fontset'] = 'cm'
 plt.rcParams['font.size'] = 14
 
@@ -293,15 +294,16 @@ def plot_moment_of_inertia_params(
         alpha=0.2,
         color='r'
     )
-    # ev_ratio = np.divide(lambda1, lambda2)
+    # with np.errstate(divide='ignore', invalid='ignore'):
+    #     ev_ratio = np.divide(lambda1, lambda2)
     # ev_mean = np.nanmean(ev_ratio, axis=1)
     # ev_variance = np.nanvar(ev_ratio, axis=1)
 
     lambda1_mean = np.nanmean(lambda1, axis=1)
     lambda2_mean = np.nanmean(lambda2, axis=1)
 
-    lambda1_variance = np.nanvar(lambda1, axis=1)
-    lambda2_variance = np.nanvar(lambda2, axis=1)
+    # lambda1_variance = np.nanvar(lambda1, axis=1)
+    # lambda2_variance = np.nanvar(lambda2, axis=1)
 
     # ax.plot(
     #     lambda1_mean, 
@@ -330,7 +332,7 @@ def plot_moment_of_inertia_params(
 
     ax.plot(
         lambda1_mean/lambda2_mean,
-        label=r'$\langle \lambda_1 \rangle/\langle\lambda_2\rangle $',
+        label=r'$\langle \lambda_1\rangle /\langle\lambda_2\rangle $',
         c='g'
     )
 
@@ -373,11 +375,12 @@ if __name__ == '__main__':
     if mode == None: mode = 'test'
     
     ### Load Data ###
-    train_adata = pd.read_csv(f'{exp_dir}train_data.csv')
+    
+    # train_adata = pd.read_csv(f'{exp_dir}train_data.csv')
     adata = pd.read_csv(f'{exp_dir}{mode}_data.csv')
     mdata = pd.read_csv(f'{exp_dir}{mode}_metrics.csv')
     
-    train_rewards = np.reshape(train_adata['prev_reward'].values, (-1, config['n_leaders']))
+    # train_rewards = np.reshape(train_adata['prev_reward'].values, (-1, config['n_leaders']))
     time = adata['time'].values
     states = np.array(adata['pos'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], 2))
 
@@ -397,7 +400,7 @@ if __name__ == '__main__':
     mean_rewards = rewards.mean(axis=1)
     stds = rewards.std(axis=1)
     rewards = rewards[1:]
-    observations = observations[1:]
+    # observations = observations[1:]
     max_dist = np.sqrt((config['env_size']**2)/2 )
 
     #### PLOTTING ####
@@ -428,7 +431,9 @@ if __name__ == '__main__':
         "ev_ratio_exp",
         "shifted_ev_ratio_lorentz",
         "harmonic_cos_exp",
-        "harmonic_sin_exp"
+        "harmonic_sin_exp",
+        "harmonic_cos_lorentz",
+        "harmonic_sin_lorentz"
     ]
     plot_moment_of_inertia_params(
         axs[0, 1],
@@ -439,7 +444,7 @@ if __name__ == '__main__':
     )
     plot_reward(axs[1, 0], mean_rewards, stds, config['reward_scale']) 
     plot_order_params(axs[1, 1], polar_order)
-    plot_reward_variance(axs[2, 0], train_rewards, 10)
+    # plot_reward_variance(axs[2, 0], train_rewards, 10)
     plot_obs_correlation(axs[2, 1], observations)
     
     plt.tight_layout()

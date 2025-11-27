@@ -100,6 +100,8 @@ function generate_reward_func(
         "cosine" => custom_cos,
         "harmonic_cos_exp" => harmonic_cos_exp,
         "harmonic_sin_exp" => harmonic_sin_exp,
+        "harmonic_cos_lorentz" => harmonic_cos_lorentz,
+        "harmonic_sin_lorentz" => harmonic_sin_lorentz,
         "sin_exp_prod" => sin_exp_prod,
         "cos_exp_prod" => cos_exp_prod,
         "sin2_exp_prod" => sin2_exp_prod,
@@ -146,7 +148,7 @@ function _get_reward_rotation(
         return reward = -0.5 * reward_scale
     end
     y, x = sincos(orientation)
-    center_of_mass = center_of_mass_PBC(nns, env_size)
+    center_of_mass = mean(nns, dims=1)[:]
     center_of_mass /= norm(center_of_mass)
 
     rotational_order_param = x*center_of_mass[2] - y*center_of_mass[1]
@@ -271,7 +273,6 @@ function cos_expv2_prod(;
 end
 
 
-
 function ev_ratio_lorentz(;
     lambda1::Float64,
     lambda2::Float64,
@@ -345,6 +346,46 @@ function harmonic_sin_exp(;
     sin2 = sin(phi)^2
     product = exp_factor * sin2
     sum = exp_factor + sin2 + 1e-8
+    return 2 * product / sum
+end
+
+function harmonic_sin_lorentz(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    shape_factor = ev_ratio_lorentz(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
+    sin2 = sin(phi)^2
+    product = shape_factor * sin2
+    sum = shape_factor + sin2 + 1e-8
+    return 2 * product / sum
+end
+
+function harmonic_cos_lorentz(;
+    phi::Float64,
+    lambda1::Float64,
+    lambda2::Float64,
+    ev_factor::Float64,
+    decay_factor::Float64,
+)::Float64
+
+    shape_factor = ev_ratio_lorentz(
+        lambda1=lambda1,
+        lambda2=lambda2,
+        ev_factor=ev_factor,
+        decay_factor=decay_factor,
+    )
+    cos2 = cos(phi)^2
+    product = shape_factor * cos2
+    sum = shape_factor + cos2 + 1e-8
     return 2 * product / sum
 end
 

@@ -27,21 +27,26 @@ end
 # For now just for moment_of_inertia
 function compute_agent_performance(model)::Vector{Tuple{Float64, Float64, Float64}}
     performance = Tuple{Float64, Float64, Float64}[]
+    local env_size::Float64 = model.env_size
     for agent in allagents(model)
-        nns = Matrix{Float64}(undef, 2, 0)
-        for neighbor in nearby_agents(agent, model, agent.vision_range)
+
+        neighbors = collect(nearby_agents(agent, model, agent.vision_range))
+        n_neighbors = length(neighbors)
+        nns = Matrix{Float64}(undef, n_neighbors, 2)
+
+        for (i, neighbor) in pairs(neighbors)
             delta = neighbor.pos - agent.pos
-            relative_vector = delta .- round.(delta ./ model.env_size) .* model.env_size
-            nns = hcat(nns, relative_vector)
+            relative_vector = delta .- round.(delta ./ env_size) .* env_size
+            nns[i, :] = relative_vector
         end
-        if isempty(nns) || size(nns, 1) == 1
+        if isempty(nns) || size(nns, 1) < 3
             theta = 100.0
             lambda1 = 0.0
             lambda2 = 0.0
         else
-            nns = collect(transpose(nns))
+            # nns = collect(transpose(nns))
             moment_of_inertia = compute_moment_of_inertia(
-                nns, model.env_size
+                nns, env_size
             )
             eig = eigen(Symmetric(moment_of_inertia))
             @assert eig.values[1] >= -1e7 "$moment_of_inertia"
