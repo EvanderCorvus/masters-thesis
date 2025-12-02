@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 import cmasher as cmr
 from tqdm import tqdm
 import os
+
 import dotenv
 import shutil
 from numba import njit
@@ -11,12 +12,14 @@ import seaborn as sns
 import argparse
 from scipy.spatial.distance import jensenshannon
 #from umap import UMAP
-import torch as tr
 import json
 from moviepy.video.io.ImageSequenceClip import ImageSequenceClip
 import pandas as pd
 import ast
 import h5py
+
+
+
 plt.rcParams['mathtext.fontset'] = 'cm'
 plt.rcParams['font.size'] = 14
 
@@ -48,9 +51,8 @@ def center_of_mass_PBC(states, size):
         center_of_mass[i] = size*phi/(2*np.pi)
     return center_of_mass
 
-# Function below probably has a bug
 @njit
-def global_asymmetry(states, size, ev_factor, decay_factor):
+def eigen_calculation(states, size):
     
     origin = center_of_mass_PBC(states, size)
     relative_vectors = relative_vectors_pbs(states, size, origin)
@@ -68,9 +70,9 @@ def global_asymmetry(states, size, ev_factor, decay_factor):
     eigenvalues, eigenvectors = np.linalg.eigh(local_moment_of_inertia)
     
     eigenvec = eigenvectors[np.argmax(eigenvalues)]
-    # if eigenvec[0] < 0: eigenvec*= -1
-    deviation = 1 - max(eigenvalues)/(ev_factor*min(eigenvalues))
-    return np.exp(-decay_factor*deviation**2), np.atan2(eigenvec[1], eigenvec[0])
+    if eigenvec[0] < 0: eigenvec*= -1
+
+    return eigenvalues, eigenvec
 
 
 def generate_scatter_plots(
@@ -98,7 +100,6 @@ def generate_scatter_plots(
     bbox = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
     ax_width_in = bbox.width
     s = (diameter*ax_width_in/size*72)**2
-    order = int(n_frames//frame_skip + 1)
 
     # Iterate over each frame
     for i in idxs:
@@ -109,9 +110,17 @@ def generate_scatter_plots(
         ax.set_ylim(0, size)
         # Calculate CoM s.t. PBCs
         CoM = center_of_mass_PBC(data[i], size)
+        _, eigenvector = eigen_calculation(data[i], size)
+
         colors = np.linspace(0, 1, data.shape[1])
         ax.scatter(data[i, :, 0], data[i, :, 1], c=colors, s=s)#[i], cmap=cmr.pride, vmin=-np.pi, vmax=np.pi)
         ax.scatter(CoM[0], CoM[1], c='red', s=100, marker='1', label='CoM')
+        ax.arrow(
+            CoM[0], CoM[1], 
+            eigenvector[0], eigenvector[1],
+            head_width=size*0.02, head_length=size*0.03, 
+            fc='black', ec='black', linewidth=2, label=r'$\mathbf{v}_1$'
+        )
         ax.legend(loc='upper right')
         fig.savefig(f'{paths_path}/path_step_{i:4}.png')
     plt.close(fig)
@@ -262,7 +271,7 @@ def plot_obs_correlation(ax, observations):
     # ax.plot(corr_coef, label='Correlation Coefficient', alpha=0.5)
     # ax.legend()
     ax.set_title('Cosine Similarity between Obs')
-    ax.set_xlabel('Train Step')
+    ax.set_xlabel('Time Step')
     ax.set_ylim(-1., 1.)
 
 def plot_moment_of_inertia_params(
@@ -338,7 +347,13 @@ def plot_moment_of_inertia_params(
     )
     ax.set_ylabel('Eigenvalues')
     ax.set_xlabel('Test Step')
-    ax.set_ylim(0., max(ev_mean)*1.5)
+    # try:
+    #     ax.set_ylim(0., max(ev_mean)*1.5)
+    # except:
+    ax.set_ylim(
+        0., 
+        round(np.nanmedian(ev_mean)+2*np.nanstd(ev_mean))
+    )
 
     if ev_factor is not None:
         ax.axhline(ev_factor, color='b', linestyle='--')#  label='Desired EV Ratio'
@@ -367,16 +382,19 @@ if __name__ == '__main__':
     else:
         exp_dir = os.getenv('exp_path')+f"{args.reward_type}/{args.reward_subtype}/{args.exp_id}/"
 
-    hparam_path = f'{exp_dir}config.json'
-    with open(hparam_path, "r") as file:
+    hparam_path = f'{exp_dir}config'
+    
+    with open(hparam_path + '.json', "r") as file:
         config = json.load(file)
+    
     plot_frame_skip = 1
     mode = os.getenv('mode')
     if mode == None: mode = 'test'
     
     ### Load Data ###
-    
-    # train_adata = pd.read_csv(f'{exp_dir}train_data.csv')
+    try:
+        train_adata = pd.read_csv(f'{exp_dir}train_data.csv')
+    except: pass
     adata = pd.read_csv(f'{exp_dir}{mode}_data.csv')
     mdata = pd.read_csv(f'{exp_dir}{mode}_metrics.csv')
     

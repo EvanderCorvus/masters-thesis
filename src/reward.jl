@@ -64,29 +64,27 @@ function _get_reward_moment_of_inertia(
         return reward = -0.5 * reward_scale
     end
 
-    local_moment_of_inertia = compute_moment_of_inertia(nns, env_size)
+    # local_moment_of_inertia = compute_moment_of_inertia(nns, env_size)
 
-    eig = eigen(Symmetric(local_moment_of_inertia))
-    @assert eig.values[1] >= -eps() "$local_moment_of_inertia"
-    @assert eig.values[2] >= -eps() "$local_moment_of_inertia"
-    eigenvector = eig.vectors[:, argmax(eig.values)]
+    # eig = eigen(Symmetric(local_moment_of_inertia))
+    # @assert eig.values[1] >= -eps() "$local_moment_of_inertia"
+    # @assert eig.values[2] >= -eps() "$local_moment_of_inertia"
+    # eigenvector = eig.vectors[:, argmax(eig.values)]
 
-    if eigenvector[1] < 0
-        eigenvector[1] *= -1
-        eigenvector[2] *= -1
-    end
+    λ1, λ2, v1 = compute_analytic_eigen_2x2(nns, env_size)
+
     # Compute the angle between the eigenvector and the orientation vector
 
-    eigenvector_angle = atan(eigenvector[2], eigenvector[1])
+    eigenvector_angle = atan(v1[2], v1[1])
 
     phi = mod2pi(eigenvector_angle - orientation + π) - π
 
     reward = reward_scale * reward_function(
         phi=phi,
-        lambda1=maximum(eig.values),
-        lambda2=minimum(eig.values),
-        ev_factor=get(kwargs, :ev_factor, 2.0),
-        decay_factor=get(kwargs, :decay_factor, 1.0),
+        lambda1=λ1,
+        lambda2=λ2,
+        ev_factor=kwargs[:ev_factor],
+        decay_factor=kwargs[:decay_factor],
     )
     return reward
 end

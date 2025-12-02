@@ -28,7 +28,7 @@ configs_dir = ENV["configs_dir"]
 args = parse_commandline()
 
 config_path = configs_dir * "harmonic_cos_exp" * ".json"
-config = JSON.parsefile(config_path)
+config = JSON.parsefile(config_path, dicttype=OrderedDict)
 config["reward_type"] = "moment_of_inertia"
 config["reward_subtype"] = "harmonic_cos_lorentz"
 
@@ -56,7 +56,7 @@ Profile.init(n=10^8, delay=0.001)  # Larger buffer (100M samples)
 try
   io = IOBuffer()
   Profile.print(io, data, lidict; 
-      noisefloor=2.0,  # ✅ Correct parameter name (value is a Float, typically 2.0)
+      noisefloor=2.0,  
       format=:flat, 
       sortedby=:count, 
       maxdepth=20

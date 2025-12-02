@@ -127,6 +127,53 @@ function compute_moment_of_inertia(
     return local_moment_of_inertia
 end
 
+function analytic_eigen_2x2(
+    a::Float64,
+    b::Float64,
+    d::Float64
+)::Tuple{Float64, Float64, Vector{Float64}}
+    t = (a + d) * 0.5
+    s = sqrt(((a - d) * 0.5)^2 + b^2)
+    λ1 = t + s   # larger
+    λ2 = t - s   # smaller
+    if abs(b) < 1e-12
+        # diagonal (or nearly) — choose canonical basis
+        if a >= d
+            v1 = [1.0, 0.0]
+            v2 = [0.0, 1.0]
+        else
+            v1 = [0.0, 1.0]
+            v2 = [1.0, 0.0]
+        end
+    else
+        v1 = [b, λ1 - a]
+        v1 /= norm(v1)
+        # v2 = [b, λ2 - a]
+        # v2 /= norm(v2)
+    end
+    if v1[1] < 0
+        v1[1] *= -1
+        v1[2] *= -1
+    end
+
+    return λ1, λ2, v1
+end
+
+function compute_analytic_eigen_2x2(
+    nns::Matrix{Float64},
+    env_size::Float64,
+)::Tuple{Float64, Float64, Vector{Float64}}
+    moment_of_inertia = compute_moment_of_inertia(
+        nns, env_size
+    )
+    a = moment_of_inertia[1, 1]
+    b = moment_of_inertia[1, 2]
+    d = moment_of_inertia[2, 2]
+
+    return analytic_eigen_2x2(a,b,d)
+end
+
+
 function count_directories(directory_path::String)::Int
     # Check if the path exists and is a directory
     if !isdir(directory_path)

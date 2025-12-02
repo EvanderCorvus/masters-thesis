@@ -2,6 +2,7 @@ using Agents
 using Random, LinearAlgebra
 using Base.Threads
 using PyCall
+using NearestNeighbors
 
 include("reward.jl")
 include("utils.jl")
@@ -47,11 +48,45 @@ function model_step!(model)
         a.orientation = mod2pi(a.orientation + π) - π
     end
     model.step_count += 1
+
+    ############# LOGGING ############
+    should_increment = false
+    if model.sum_reward != 0.0
+        n_agents = nagents(model)
+        if model.train_flag
+            @info "AvgReward" Train = model.sum_reward / n_agents log_step_increment = 0
+        else
+            @info "AvgReward" Test = model.sum_reward / n_agents log_step_increment = 0
+        end
+        model.sum_reward = 0.0
+        should_increment = true
+    end
+    if model.update_count > 0
+        cnt = model.update_count
+        avg_actor = model.sum_loss_actor / cnt
+        avg_critic = model.sum_loss_critic / cnt
+        avg_entropy = model.sum_entropy / cnt
+        avg_entropy_coeff = model.sum_entropy_coeff / cnt
+
+        @info "AvgLoss" Actor = avg_actor Critic = avg_critic log_step_increment = 0
+        @info "AvgEntropy" Entropy = avg_entropy Temperature = avg_entropy_coeff log_step_increment = 0
+
+        # Reset accumulators
+        model.sum_loss_actor = 0.0
+        model.sum_loss_critic = 0.0
+        model.sum_entropy = 0.0
+        model.sum_entropy_coeff = 0.0
+        model.update_count = 0
+        should_increment = true
+    end
+    if should_increment
+        @info "" log_step_increment = 1
+    end
 end
 
 
 function agent_step!(agent, model)
-    act_flag = model.step_count % agent.act_frequency == 0 || model.step_count == 1 #Let one step happend due to random init makeing positions weird
+    act_flag = model.step_count % agent.act_frequency == 0 || model.step_count == 1
     if act_flag
         local num_vision_sectors::Int = model.num_vision_sectors
         local obs_space_scale::Float64 = model.obs_space_scale
@@ -75,13 +110,11 @@ function agent_step!(agent, model)
         for (i, neighbor) in pairs(neighbors)
             delta = neighbor.pos - agent.pos
             relative_vector = delta .- round.(delta ./ env_size) .* env_size
-            # nns = hcat(nns, relative_vector)
             nns[i, :] = relative_vector
-            # local_orientation = vcat(local_orientation, neighbor.orientation)
             local_orientation[i+1] = neighbor.orientation
 
             d = norm(relative_vector) + eps()
-            theta = atan(relative_vector[2], relative_vector[1]) # - agent.orientation
+            theta = atan(relative_vector[2], relative_vector[1])
             theta = mod2pi(theta)
             sector = Int(theta ÷ (2*π / num_vision_sectors))
             @inbounds crowdedness[sector+1] += obs_space_scale * agent.diameter / d 
@@ -145,11 +178,9 @@ function agent_step!(agent, model)
                 error("Unknown reward type: $(model.reward_type)")
             end
         end
-        if train_flag
-            @info "Reward" Train = reward
-        else
-            @info "Reward" Test = reward
-        end
+        
+        model.sum_reward += reward
+        
         if model.step_count > 1 && train_flag
             @pycall agent.replay_buffer.add_transition(
                 agent.prev_obs, agent.prev_action, [agent.prev_reward], obs
@@ -168,8 +199,14 @@ function agent_step!(agent, model)
             )::Tuple{Float64,Float64,Float64,Float64}
             # @pycall agent.replay_buffer.update_priority(info["index"], td_error)::Nothing
 
-            @info "Loss" Actor = loss_actor Critic = loss_critic log_step_increment = 0
-            @info "Entropy" Entropy = entropy Temperature = entropy_coeff log_step_increment = 0
+            model.sum_loss_actor += loss_actor
+            model.sum_loss_critic += loss_critic
+            model.sum_entropy += entropy
+            model.sum_entropy_coeff += entropy_coeff
+            model.update_count += 1
+
+            # @info "Loss" Actor = loss_actor Critic = loss_critic log_step_increment = 0
+            # @info "Entropy" Entropy = entropy Temperature = entropy_coeff log_step_increment = 0
         end
     end
 end
@@ -200,30 +237,6 @@ function reset!(model)
     model.step_count = 0
 end
 
-mutable struct Properties
-    env_size::Float64
-
-    rot_noise_std::Float64
-    epsilon::Float64
-    interaction_range::Float64
-    dt::Float64
-
-    reward_type::String
-    reward_subtype::String
-    reward_function::Function
-    reward_scale::Float64
-    obs_space_scale::Float64
-    decay_factor::Float64
-    desired_curvature::Float64
-    ev_factor::Float64
-
-    num_vision_sectors::Int
-    obs_dim::Int
-
-    step_count::Int
-    episode_id::Int
-    train_flag::Bool
-end
 
 function initialize_model(;
     leaders::Dict{Int,PyObject},
@@ -242,6 +255,7 @@ function initialize_model(;
         generate_reward_func(cfg.reward_subtype),
         cfg.reward_scale,
         cfg.obs_space_scale,
+        cfg.obs_space_type,
         cfg.decay_factor,
         cfg.desired_curvature,
         cfg.ev_factor,
@@ -250,28 +264,14 @@ function initialize_model(;
         0,
         1,
         train_flag,
+        # initialize accumulators to zero
+        0.0, # sum_reward
+        0.0, # sum_loss_actor
+        0.0, # sum_loss_critic
+        0.0, # sum_entropy
+        0.0, # sum_entropy_coeff
+        0    # update_count
     )
-    # properties = Dict(
-    #     :interaction_range => cfg.interaction_range,
-    #     :env_size => cfg.env_size,
-    #     :rot_noise_std => cfg.rot_noise_std,
-    #     :rotational_diffusion => cfg.rotational_diffusion,
-    #     :dt => cfg.dt,
-    #     :epsilon => cfg.epsilon,
-    #     :reward_type => cfg.reward_type,
-    #     :reward_subtype => cfg.reward_subtype,
-    #     :reward_function => generate_reward_func(cfg.reward_subtype),
-    #     :reward_scale => cfg.reward_scale,
-    #     :obs_space_scale => cfg.obs_space_scale,
-    #     :decay_factor => cfg.decay_factor,
-    #     :desired_curvature => cfg.desired_curvature,
-    #     :ev_factor => cfg.ev_factor,
-    #     :num_vision_sectors => cfg.num_vision_sectors,
-    #     :obs_dim => cfg.obs_dim,
-    #     :step_count => 0,
-    #     :episode_id => 1,
-    #     :train_flag => train_flag,
-    # )
     model = StandardABM(
         ABP, space;
         agent_step!,
