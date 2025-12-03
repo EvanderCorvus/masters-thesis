@@ -77,6 +77,7 @@ def eigen_calculation(states, size):
 
 def generate_scatter_plots(
         data, 
+        orientations,
         size, 
         diameter, 
         path, 
@@ -111,7 +112,9 @@ def generate_scatter_plots(
         # Calculate CoM s.t. PBCs
         CoM = center_of_mass_PBC(data[i], size)
         _, eigenvector = eigen_calculation(data[i], size)
-
+        avg_orientation_vector = np.mean(
+            np.exp(1j*orientations[i])
+        )
         colors = np.linspace(0, 1, data.shape[1])
         ax.scatter(data[i, :, 0], data[i, :, 1], c=colors, s=s)#[i], cmap=cmr.pride, vmin=-np.pi, vmax=np.pi)
         ax.scatter(CoM[0], CoM[1], c='red', s=100, marker='1', label='CoM')
@@ -120,6 +123,13 @@ def generate_scatter_plots(
             eigenvector[0], eigenvector[1],
             head_width=size*0.02, head_length=size*0.03, 
             fc='black', ec='black', linewidth=2, label=r'$\mathbf{v}_1$'
+        )
+        ax.arrow(
+            CoM[0], CoM[1],
+            avg_orientation_vector.real,
+            avg_orientation_vector.imag,
+            head_width=size*0.02, head_length=size*0.03,
+            fc='blue', ec='blue', linewidth=2, label=r'$\langle\mathbf{e}\rangle$'
         )
         ax.legend(loc='upper right')
         fig.savefig(f'{paths_path}/path_step_{i:4}.png')
@@ -471,6 +481,7 @@ if __name__ == '__main__':
 
     generate_scatter_plots(
         states, 
+        orientations,
         config['env_size'],
         config['sigma'],
         exp_dir, 
