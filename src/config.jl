@@ -63,9 +63,9 @@ struct Config
 end
 
 function parse_cfg(config::OrderedDict{String,Any})::Config
+    relative_action_time_scale = get(config, "relative_action_time_scale", 0.1)::Float64
     rot_noise_std = sqrt(config["dt"] * config["characteristic_size"] * 2 * config["rotational_diffusion"])
-    f = get(config, "act_frequency_factor", 0.1)::Float64
-    act_frequency = ceil(Int64,  f / (config["rotational_diffusion"] * config["dt"]))
+    act_frequency = ceil(Int64,  relative_action_time_scale / (config["rotational_diffusion"] * config["dt"]))
     interaction_range = 2^(1 / 6) * config["sigma"]
 
     @info "Dynamical Arguments" act_frequency = act_frequency rot_noise_std = rot_noise_std interaction_range = interaction_range

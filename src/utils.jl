@@ -173,7 +173,6 @@ function compute_analytic_eigen_2x2(
     return analytic_eigen_2x2(a,b,d)
 end
 
-
 function count_directories(directory_path::String)::Int
     # Check if the path exists and is a directory
     if !isdir(directory_path)
@@ -241,6 +240,28 @@ function parse_commandline()
         help = "Experiment ID"
         arg_type = String
         default = nothing
+
+        "--vision_range", "-v"
+        help = "Vision range of agents"
+        arg_type = Float64
+        default = nothing
+
+        "--n_leaders", "-n"
+        help = "Number of leader agents"
+        arg_type = Int
+        default = nothing
+
+        "--rotational_diffusion", "-d"
+        arg_type=Float64
+        default = nothing
+
+        "--relative_action_time_scale", "-a"
+        arg_type=Float64
+        default = nothing
+
+        "--ev_factor", "-f"
+        arg_type=Float64
+        default=nothing
 
     end
     return parse_args(s)

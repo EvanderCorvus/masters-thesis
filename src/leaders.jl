@@ -82,10 +82,17 @@ function main()
   @assert !isnothing(args["reward_subtype"])
 
   config_path = configs_dir * string(args["reward_subtype"]) * ".json"
-  # config = JSON.parsefile(config_path)
   config = JSON.parsefile(config_path, dicttype=OrderedDict)
+
   config["reward_type"] = args["reward_type"]
   config["reward_subtype"] = args["reward_subtype"]
+
+  # Overwrite configuration with inputted values
+  for key in keys(args)
+    if haskey(config, key) && !isnothing(args[key])
+      config[key] = args[key]
+    end
+  end
 
   cfg = parse_cfg(config)
 
@@ -97,7 +104,11 @@ function main()
   if !isdir(log_path)
     mkdir(log_path)
   end
-  exp_id = count_directories(log_path) + 1
+  if !isnothing(args["exp_id"])
+    exp_id = args["exp_id"]
+  else
+    exp_id = count_directories(log_path) + 1
+  end
   log_path = log_path * string(exp_id) * "/"
   mkdir(log_path)
   mkdir(log_path * "agents")

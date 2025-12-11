@@ -402,13 +402,14 @@ if __name__ == '__main__':
     if mode == None: mode = 'test'
     
     ### Load Data ###
-    try:
-        train_adata = pd.read_csv(f'{exp_dir}train_data.csv')
-    except: pass
+    
+    train_adata = pd.read_csv(f'{exp_dir}train_data.csv')
     adata = pd.read_csv(f'{exp_dir}{mode}_data.csv')
     mdata = pd.read_csv(f'{exp_dir}{mode}_metrics.csv')
+    try:
+        train_rewards = np.reshape(train_adata['prev_reward'].values, (-1, config['n_leaders']))
+    except: pass
     
-    # train_rewards = np.reshape(train_adata['prev_reward'].values, (-1, config['n_leaders']))
     time = adata['time'].values
     states = np.array(adata['pos'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], 2))
 
@@ -472,7 +473,10 @@ if __name__ == '__main__':
     )
     plot_reward(axs[1, 0], mean_rewards, stds, config['reward_scale']) 
     plot_order_params(axs[1, 1], polar_order)
-    # plot_reward_variance(axs[2, 0], train_rewards, 10)
+    try:
+        plot_reward_variance(axs[2, 0], train_rewards, 10)
+    except: pass
+
     plot_obs_correlation(axs[2, 1], observations)
     
     plt.tight_layout()

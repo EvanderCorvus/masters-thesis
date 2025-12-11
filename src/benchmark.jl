@@ -38,37 +38,43 @@ leaders = Dict(
 )
 config = parse_cfg(config)
 
-model = initialize_model(; leaders=leaders, cfg=config, train_flag=true)
+model = initialize_model(; leaders=leaders, cfg=config, train_flag=false)
 adata = [:prev_reward, :prev_obs]
 @warn "Starting Compile Run"
 run!(
   model,
   config.batch_size * config.act_frequency;
 )
-@warn "Starting Profiled Run"
-Profile.init(n=10^8, delay=0.001)  # Larger buffer (100M samples)
-@profile run!(
-  model,
-  config.n_steps * config.act_frequency;
-  adata=adata, when=config.act_frequency,
-)
-# Profile.print(format=:tree, sortedby=:count, maxdepth=10)
-try
-  io = IOBuffer()
-  Profile.print(io, data, lidict; 
-      noisefloor=2.0,  
-      format=:flat, 
-      sortedby=:count, 
-      maxdepth=20
+
+function profile(model, config, adata)
+  @warn "Starting Profiled Run"
+  Profile.init(n=10^8, delay=0.001)  # Larger buffer (100M samples)
+  @profile run!(
+    model,
+    300 * config.act_frequency;
+    adata=adata, when=config.act_frequency,
   )
-  output = String(take!(io))
-  write("output/profile_output.txt", output)
-catch e
-  Profile.print(
-    format=:tree, sortedby=:count, maxdepth=20
-  )
+  # Profile.print(format=:tree, sortedby=:count, maxdepth=10)
+  try
+    io = IOBuffer()
+    Profile.print(io, data, lidict; 
+        noisefloor=2.0,  
+        format=:flat, 
+        sortedby=:count, 
+        maxdepth=20
+    )
+    output = String(take!(io))
+    write("output/profile_output.txt", output)
+  catch e
+    Profile.print(
+      format=:tree, sortedby=:count, maxdepth=20
+    )
+  end
+  Profile.clear()
 end
-Profile.clear()
+
+profile(model, config, adata)
+
 # @benchmark run!(
 #     model,
 #     config.n_steps] * config.act_frequency];
