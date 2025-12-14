@@ -27,10 +27,8 @@ tmp_path = ENV["tmp_path"]
 configs_dir = ENV["configs_dir"]
 args = parse_commandline()
 
-config_path = configs_dir * "harmonic_cos_exp" * ".json"
+config_path = configs_dir * "benchmark" * ".json"
 config = JSON.parsefile(config_path, dicttype=OrderedDict)
-config["reward_type"] = "moment_of_inertia"
-config["reward_subtype"] = "harmonic_cos_lorentz"
 
 leaders = Dict(
   i => torch.compile(SoftActorCritic(Dict(config)))
@@ -43,7 +41,7 @@ adata = [:prev_reward, :prev_obs]
 @warn "Starting Compile Run"
 run!(
   model,
-  config.batch_size * config.act_frequency;
+  config.batch_size * config.act_frequency + 1;
 )
 
 function profile(model, config, adata)
@@ -53,31 +51,66 @@ function profile(model, config, adata)
     model,
     300 * config.act_frequency;
     adata=adata, when=config.act_frequency,
+  )  
+  Profile.print(
+    format=:tree, sortedby=:count, maxdepth=15, noisefloor = 2.0
   )
-  # Profile.print(format=:tree, sortedby=:count, maxdepth=10)
-  try
-    io = IOBuffer()
-    Profile.print(io, data, lidict; 
-        noisefloor=2.0,  
-        format=:flat, 
-        sortedby=:count, 
-        maxdepth=20
-    )
-    output = String(take!(io))
-    write("output/profile_output.txt", output)
-  catch e
-    Profile.print(
-      format=:tree, sortedby=:count, maxdepth=20
-    )
-  end
+
   Profile.clear()
 end
 
-profile(model, config, adata)
+function benchmark_run(model, config, adata)
+  @warn "Starting Benchmark Run"
+  # Profile.init(n=10^8, delay=0.001)  # Larger buffer (100M samples)
+  b = @benchmarkable run!(
+    model,
+    300 * config.act_frequency;
+    adata=adata, when=config.act_frequency,
+  )  
+  result = run(
+    b,
+    samples=100,
+  )
+  return result  
+end
 
-# @benchmark run!(
-#     model,
-#     config.n_steps] * config.act_frequency];
-#     adata=adata, when=config.act_frequency],
-#   )
-# reset!(model)
+function benchmark_model_step(config, leaders, train_flag)
+  model = initialize_model(; leaders=leaders, cfg=config, train_flag=train_flag)
+  # Compile Step
+  model_step!(model)
+  @warn "Starting Benchmark Run"
+  benchmark = @benchmarkable model_step!(model)
+  result = run(
+    benchmark,
+    samples=1000,
+  )
+  return result
+end
+
+function benchmark_agent_step(config, leaders, train_flag)
+  model = initialize_model(; leaders=leaders, cfg=config, train_flag=train_flag)
+  
+  agent = model[1]
+  # Compile Step
+  model.step_count = config.act_frequency
+  agent_step!(agent, model)
+
+  @info "Starting Benchmark Run"
+  model.step_count = config.act_frequency
+  benchmark = @benchmarkable agent_step!(agent, model)
+
+  benchmark = @benchmarkable run_agent()
+  result = run(
+    benchmark,
+    samples=1000,
+  )
+  return result
+end
+
+result1 = benchmark_model_step(config, leaders, false)
+println("Model Step Benchmark:")
+display(result1)
+
+# result2 = benchmark_agent_step(config, leaders, false)
+# println("Agent Step Benchmark:")
+# display(result2)

@@ -109,6 +109,13 @@ function main()
   else
     exp_id = count_directories(log_path) + 1
   end
+  if !isnothing(args["output_dir"])
+    log_path = log_path * args["output_dir"]*"/"
+    if !isdir(log_path)
+      mkdir(log_path)
+    end
+  end
+
   log_path = log_path * string(exp_id) * "/"
   mkdir(log_path)
   mkdir(log_path * "agents")
@@ -171,13 +178,13 @@ function main()
   CSV.write(log_path * "test_data.csv", adf)
   CSV.write(log_path * "test_metrics.csv", mdf)
 
-  python_exe = ENV["python_exe"]
-  try
-    out=read(`$python_exe /homes/physik/weinmann/juliaagents/src/plotting.py -r $(cfg.reward_type) -s $(cfg.reward_subtype) -e $exp_id`)
-    println("Success")
-  catch e
-    println("Error running plotting script: ", e)
-  end
+  # python_exe = ENV["python_exe"]
+  # try
+  #   out=read(`$python_exe /homes/physik/weinmann/juliaagents/src/plotting.py -r $(cfg.reward_type) -s $(cfg.reward_subtype) -e $exp_id`)
+  #   println("Success")
+  # catch e
+  #   println("Error running plotting script: ", e)
+  # end
 
   close(logger)
   println("Done plotting for $(cfg.reward_type) with subtype $(cfg.reward_subtype) in experiment $exp_id !")

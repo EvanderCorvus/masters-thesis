@@ -84,51 +84,61 @@ function model_step!(model)
     end
 end
 
+function compute_observation(
+    agent::ABP, 
+    model::StandardABM
+    )::Tuple{Vector{Float64}, Matrix{Float64}}
+
+    local num_vision_sectors::Int = model.num_vision_sectors
+    local obs_space_scale::Float64 = model.obs_space_scale
+    local env_size::Float64 = model.env_size
+    local obs_dim::Int = model.obs_dim
+
+    crowdedness = zeros(Float64, num_vision_sectors)
+        
+    neighbors = collect(nearby_agents(agent, model, agent.vision_range))
+    n_neighbors = length(neighbors)
+    nns = Matrix{Float64}(undef, n_neighbors, 2)
+    local_orientation = Vector{Float64}(undef, n_neighbors + 1)
+    local_orientation[1] = agent.orientation
+
+    for (i, neighbor) in pairs(neighbors)
+        delta = neighbor.pos - agent.pos
+        relative_vector = delta .- round.(delta ./ env_size) .* env_size
+        nns[i, :] = relative_vector
+        local_orientation[i+1] = neighbor.orientation
+
+        d = norm(relative_vector) + eps()
+        theta = atan(relative_vector[2], relative_vector[1])
+        theta = mod2pi(theta)
+        sector = Int(theta ÷ (2*π / num_vision_sectors))
+        @inbounds crowdedness[sector+1] += obs_space_scale * agent.diameter / d 
+    end
+
+    # Compute Observation
+    if obs_dim == num_vision_sectors
+        obs = crowdedness
+    else
+        relative_orientation = mean(exp.(1im .* local_orientation))
+        relative_vector = [real(relative_orientation), imag(relative_orientation)]
+        
+        obs = vcat(crowdedness, relative_vector)
+    end
+    return obs, nns
+end
 
 function agent_step!(agent, model)
     act_flag = model.step_count % agent.act_frequency == 0 || model.step_count == 1
     if act_flag
-        local num_vision_sectors::Int = model.num_vision_sectors
-        local obs_space_scale::Float64 = model.obs_space_scale
         local reward_scale::Float64 = model.reward_scale
         local env_size::Float64 = model.env_size
         local act_frequency::Int = agent.act_frequency
         local interaction_range::Float64 = model.interaction_range
-        local obs_dim::Int = model.obs_dim
         local train_flag::Bool = model.train_flag
         local reward_type::String = model.reward_type
 
-        crowdedness = zeros(Float64, num_vision_sectors)
         reward = 0.0
-        
-        neighbors = collect(nearby_agents(agent, model, agent.vision_range))
-        n_neighbors = length(neighbors)
-        nns = Matrix{Float64}(undef, n_neighbors, 2)
-        local_orientation = Vector{Float64}(undef, n_neighbors + 1)
-        local_orientation[1] = agent.orientation
-
-        for (i, neighbor) in pairs(neighbors)
-            delta = neighbor.pos - agent.pos
-            relative_vector = delta .- round.(delta ./ env_size) .* env_size
-            nns[i, :] = relative_vector
-            local_orientation[i+1] = neighbor.orientation
-
-            d = norm(relative_vector) + eps()
-            theta = atan(relative_vector[2], relative_vector[1])
-            theta = mod2pi(theta)
-            sector = Int(theta ÷ (2*π / num_vision_sectors))
-            @inbounds crowdedness[sector+1] += obs_space_scale * agent.diameter / d 
-        end
-
-        # Compute Action 
-        if obs_dim == num_vision_sectors
-            obs = crowdedness
-        else
-            relative_orientation = mean(exp.(1im .* local_orientation))
-            relative_vector = [real(relative_orientation), imag(relative_orientation)]
-            
-            obs = vcat(crowdedness, relative_vector)
-        end
+        obs, nns = compute_observation(agent, model)
         
         if agent.step_count >= agent.batch_size || !train_flag
             action = @pycall agent.model.act(obs)::Vector{Float32}
@@ -156,23 +166,23 @@ function agent_step!(agent, model)
                     desired_curvature=model.desired_curvature,
                     decay_factor=model.decay_factor,
                 )
-            elseif model.reward_type == "moment_of_inertia"
+            elseif reward_type == "moment_of_inertia"
                 reward = _get_reward_moment_of_inertia(
                     nns,
                     agent.orientation,
-                    model.env_size,
+                    env_size,
                     model.reward_function,
-                    model.reward_scale;
+                    reward_scale;
                     ev_factor=model.ev_factor,
                     decay_factor=model.decay_factor,
                 )
-            elseif model.reward_type == "rotation"
+            elseif reward_type == "rotation"
                 reward = _get_reward_rotation(
                     nns,
                     agent.orientation,
-                    model.env_size,
+                    env_size,
                     model.reward_function,
-                    model.reward_scale;
+                    reward_scale;
                 )
             else
                 error("Unknown reward type: $(model.reward_type)")
@@ -193,20 +203,15 @@ function agent_step!(agent, model)
         agent.step_count += 1
 
         if agent.step_count >= agent.batch_size && train_flag
-            # data, info = @pycall agent.replay_buffer.sample(return_info=true)::Tuple{PyObject,Dict{String,Any}}
             loss_actor, loss_critic, entropy, entropy_coeff = @pycall agent.model.update(
                 agent.replay_buffer
             )::Tuple{Float64,Float64,Float64,Float64}
-            # @pycall agent.replay_buffer.update_priority(info["index"], td_error)::Nothing
 
             model.sum_loss_actor += loss_actor
             model.sum_loss_critic += loss_critic
             model.sum_entropy += entropy
             model.sum_entropy_coeff += entropy_coeff
             model.update_count += 1
-
-            # @info "Loss" Actor = loss_actor Critic = loss_critic log_step_increment = 0
-            # @info "Entropy" Entropy = entropy Temperature = entropy_coeff log_step_increment = 0
         end
     end
 end
@@ -276,7 +281,8 @@ function initialize_model(;
         ABP, space;
         agent_step!,
         model_step!,
-        properties=properties
+        properties=properties,
+        container=Vector,
     )
     for (i, leader_model) in pairs(leaders)
         add_agent!(

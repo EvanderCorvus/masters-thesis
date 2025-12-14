@@ -241,6 +241,10 @@ function parse_commandline()
         arg_type = String
         default = nothing
 
+        "--output_dir", "-o"
+        arg_type = String
+        default=nothing
+
         "--vision_range", "-v"
         help = "Vision range of agents"
         arg_type = Float64
