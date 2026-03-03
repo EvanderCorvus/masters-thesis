@@ -38,16 +38,23 @@ def parse_data(
                 x = config[x_name]
                 y = config[y_name]
                 
+                sigma = config['sigma']
+                env_size = config['env_size']
+
                 if x_name=='n_leaders': 
-                    env_size = config['env_size']
-                    sigma = config['sigma']
                     area_fraction = x*np.pi*sigma*sigma/4 / (env_size*env_size)
-                    x = round(area_fraction,2)
+                    x = area_fraction
                 elif y_name=='n_leaders':
-                    env_size = config['env_size']
-                    sigma = config['sigma']
                     area_fraction = y*np.pi*sigma*sigma/4 / (env_size*env_size)
-                    y = round(area_fraction,2)
+                    y = area_fraction
+
+                if x_name=='vision_range':
+                    x = x / sigma
+                elif y_name=='vision_range':
+                    y = y / sigma
+
+                x = round(x, 2)
+                y = round(y, 2)
 
                 data_points.append({
                     x_name: x,
@@ -72,7 +79,7 @@ def plot_heatmap(
     heatmap_data = df.pivot(index=y_name, columns=x_name, values='avg_normalized_return')
 
     # Create the heatmap
-    plt.figure(figsize=(10, 8))
+    plt.figure(figsize=(7, 5))
     sns.heatmap(heatmap_data, annot=True, fmt='.2f', cmap='plasma')#, cbar_kws={'label': r'$\langle\sum_t R(t)\rangle$'})
     plt.xlabel(x_label) #+r'$/\sigma$'
     plt.ylabel(y_label)
@@ -82,6 +89,21 @@ def plot_heatmap(
     plt.close()
 
     return df
+
+
+AXIS_LABELS = {
+    'n_leaders': 'Area Fraction',
+    'vision_range': r'Vision Range$/\sigma$',
+    'ev_factor': r'$\Gamma$',
+    'relative_action_time_scale': 'Relative Action Time Scale',
+    'reward_scale': 'Reward Scale',
+    'obs_space_scale': 'Obs.\ Space Scale',
+    'rotational_diffusion': 'Rotational Diffusion',
+}
+
+
+def get_axis_label(param_name: str) -> str:
+    return AXIS_LABELS.get(param_name, param_name.replace('_', ' ').title())
 
 
 def plot_scan_stats(
@@ -104,15 +126,14 @@ if __name__ == "__main__":
     parser.add_argument('-r', '--reward_type', type=str, default='moment_of_inertia')
     parser.add_argument('-s', '--reward_subtype', type=str, default=None)
     parser.add_argument('-o', '--output_dir', type=str, default=None)
-
-    # parser.add_argument('-x', type=str)
-    # parser.add_argument('-y', type=str)
+    parser.add_argument('-x', type=str, required=True, help='Config parameter for the x-axis')
+    parser.add_argument('-y', type=str, required=True, help='Config parameter for the y-axis')
     args = parser.parse_args()
 
     exp_dir = os.getenv('exp_path')+f"{args.reward_type}/{args.reward_subtype}/{args.output_dir}/"
 
-    x_name = 'vision_range'
-    y_name = 'ev_factor'
+    x_name = args.x
+    y_name = args.y
 
     df = parse_data(
         experiment_dir=exp_dir,
@@ -124,7 +145,7 @@ if __name__ == "__main__":
         save_path=exp_dir,
         x_name=x_name,
         y_name=y_name,
-        x_label = 'Vision Range',
-        y_label = 'Ev Factor',
+        x_label=get_axis_label(x_name),
+        y_label=get_axis_label(y_name),
     )
     print("Plotting completed.")
