@@ -44,24 +44,11 @@ function compute_agent_performance(model)::Vector{Tuple{Float64, Float64, Float6
             lambda1 = 0.0
             lambda2 = 0.0
         else
-            # nns = collect(transpose(nns))
-            moment_of_inertia = compute_moment_of_inertia(
-                nns, env_size
-            )
-            eig = eigen(Symmetric(moment_of_inertia))
-            @assert eig.values[1] >= -1e7 "$moment_of_inertia"
-            @assert eig.values[2] >= -1e7 "$moment_of_inertia"
-            eigenvector = eig.vectors[:, argmax(eig.values)]
-
-            if eigenvector[1] < 0
-                eigenvector[1] *= -1
-                eigenvector[2] *= -1
-            end
+            
+            lambda1, lambda2, eigenvector = compute_analytic_eigen_2x2(nns, env_size)
 
             eigenvector_angle = atan(eigenvector[2], eigenvector[1])
             theta = mod2pi(eigenvector_angle - agent.orientation + π) - π
-            lambda1 = maximum(eig.values)
-            lambda2 = minimum(eig.values)
         end
 
         push!(performance,
@@ -151,10 +138,10 @@ function analytic_eigen_2x2(
         # v2 = [b, λ2 - a]
         # v2 /= norm(v2)
     end
-    if v1[1] < 0
-        v1[1] *= -1
-        v1[2] *= -1
-    end
+    # if v1[1] < 0
+    #     v1[1] *= -1
+    #     v1[2] *= -1
+    # end
 
     return λ1, λ2, v1
 end
@@ -264,6 +251,14 @@ function parse_commandline()
         default = nothing
 
         "--ev_factor", "-f"
+        arg_type=Float64
+        default=nothing
+
+        "--obs_space_scale", "-c"
+        arg_type=Float64
+        default=nothing
+
+        "--reward_scale", "-q"
         arg_type=Float64
         default=nothing
 

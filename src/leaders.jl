@@ -98,11 +98,17 @@ function main()
 
   log_path = experiments_path * cfg.reward_type*"/"
   if !isdir(log_path)
-    mkdir(log_path)
+    try
+      mkdir(log_path)
+    catch
+    end
   end
   log_path = log_path * string(cfg.reward_subtype) * "/"
   if !isdir(log_path)
-    mkdir(log_path)
+    try
+      mkdir(log_path)
+    catch
+    end
   end
   if !isnothing(args["exp_id"])
     exp_id = args["exp_id"]
@@ -112,13 +118,22 @@ function main()
   if !isnothing(args["output_dir"])
     log_path = log_path * args["output_dir"]*"/"
     if !isdir(log_path)
-      mkdir(log_path)
+      try
+        mkdir(log_path)
+      catch
+      end
     end
   end
 
   log_path = log_path * string(exp_id) * "/"
-  mkdir(log_path)
-  mkdir(log_path * "agents")
+  try
+    mkdir(log_path)
+  catch
+  end
+  try
+    mkdir(log_path * "agents")
+  catch
+  end
 
   open(log_path * "config.json", "w") do f
     JSON.print(f, config, 4)
@@ -167,6 +182,7 @@ function main()
     adata=adata, mdata=mdata, when=cfg.act_frequency,
     # showprogress=true,
   )
+  close(logger)
 
   # Extract each tuple element while preserving the nested list structure
   mdf.theta = [getindex.(agent_list, 1) for agent_list in mdf.compute_agent_performance]
@@ -178,15 +194,13 @@ function main()
   CSV.write(log_path * "test_data.csv", adf)
   CSV.write(log_path * "test_metrics.csv", mdf)
 
-  # python_exe = ENV["python_exe"]
-  # try
-  #   out=read(`$python_exe /homes/physik/weinmann/juliaagents/src/plotting.py -r $(cfg.reward_type) -s $(cfg.reward_subtype) -e $exp_id`)
-  #   println("Success")
-  # catch e
-  #   println("Error running plotting script: ", e)
-  # end
-
-  close(logger)
+  python_exe = ENV["python_exe"]
+  try
+    out=read(`$python_exe /homes/physik/weinmann/juliaagents/src/plotting.py -r $(cfg.reward_type) -s $(cfg.reward_subtype) -e $exp_id`)
+    println("Success")
+  catch e
+    println("Error running plotting script: ", e)
+  end
   println("Done plotting for $(cfg.reward_type) with subtype $(cfg.reward_subtype) in experiment $exp_id !")
 
 end

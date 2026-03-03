@@ -282,7 +282,6 @@ function initialize_model(;
         agent_step!,
         model_step!,
         properties=properties,
-        container=Vector,
     )
     for (i, leader_model) in pairs(leaders)
         add_agent!(

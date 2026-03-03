@@ -20,8 +20,13 @@ import h5py
 
 
 
-plt.rcParams['mathtext.fontset'] = 'cm'
-plt.rcParams['font.size'] = 14
+plt.rcParams.update({
+    "font.size": 14,
+    "text.usetex": True,
+    "font.family": "serif",
+    "font.serif": ["Computer Modern Roman"],
+    "text.latex.preamble": r"\usepackage{bm}"
+})
 
 @njit
 def dist_PBC(states, size, origin):
@@ -52,6 +57,32 @@ def center_of_mass_PBC(states, size):
     return center_of_mass
 
 @njit
+def analytic_eigen_2x2(a, b, d):
+    t = (a + d) * 0.5
+    s = np.sqrt(((a - d) * 0.5)**2 + b**2)
+    lambda1 = t + s   # larger
+    lambda2 = t - s   # smaller
+    if np.abs(b) < 1e-12:
+        # diagonal (or nearly) — choose canonical basis
+        if a >= d:
+            v1 = np.array([1.0, 0.0], dtype=np.float64)
+            # v2 = np.array([0.0, 1.0], dtype=np.float64)
+        else:
+            v1 = np.array([0.0, 1.0], dtype=np.float64)
+            # v2 = np.array([1.0, 0.0], dtype=np.float64)
+    else:
+        v1 = np.array([b, lambda1 - a], dtype=np.float64)
+        v1 /= np.linalg.norm(v1)
+        # v2 = np.array([b, lambda2 - a], dtype=np.float64)
+        # v2 /= np.linalg.norm(v2)
+    
+    # if v1[0] < 0:
+    #     v1[0] *= -1
+    #     v1[1] *= -1
+
+    return lambda1, lambda2, v1
+
+@njit
 def eigen_calculation(states, size):
     
     origin = center_of_mass_PBC(states, size)
@@ -67,82 +98,18 @@ def eigen_calculation(states, size):
         local_moment_of_inertia[0][1] += -(relative_pos[0] * relative_pos[1])
     
     local_moment_of_inertia[1][0] = local_moment_of_inertia[0][1]
-    eigenvalues, eigenvectors = np.linalg.eigh(local_moment_of_inertia)
+    # eigenvalues, eigenvectors = np.linalg.eigh(local_moment_of_inertia)
     
-    eigenvec = eigenvectors[np.argmax(eigenvalues)]
-    if eigenvec[0] < 0: eigenvec*= -1
+    # eigenvec = eigenvectors[np.argmax(eigenvalues)]
+    # if eigenvec[0] < 0: eigenvec*= -1
 
-    return eigenvalues, eigenvec
+    lambda1, lambda2, v1 = analytic_eigen_2x2(
+        local_moment_of_inertia[0][0],
+        local_moment_of_inertia[0][1],
+        local_moment_of_inertia[1][1]
+    )
 
-
-def generate_scatter_plots(
-        data, 
-        orientations,
-        size, 
-        diameter, 
-        path, 
-        frame_skip, 
-        colors,
-        color_squeme,
-        ratio=1.,
-    ):
-    paths_path = path+'/paths'
-    os.makedirs(paths_path, exist_ok=True)
-    
-    n_frames, n_agents, feature_dim = data.shape
-    start = int((1-ratio)*n_frames)
-    idxs = np.arange(start, n_frames, frame_skip)
-    # Prepare the figure and axis for Matplotlib
-    
-    fig, ax = plt.subplots(figsize=(8, 8))
-    ax.set_xlim(0, size)
-    ax.set_ylim(0, size)
-
-    bbox = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
-    ax_width_in = bbox.width
-    s = (diameter*ax_width_in/size*72)**2
-
-    # Iterate over each frame
-    for i in idxs:
-        ax.cla()
-        ax.set_xlabel('x')
-        ax.set_ylabel('y')
-        ax.set_xlim(0, size)
-        ax.set_ylim(0, size)
-        # Calculate CoM s.t. PBCs
-        CoM = center_of_mass_PBC(data[i], size)
-        _, eigenvector = eigen_calculation(data[i], size)
-        avg_orientation_vector = np.mean(
-            np.exp(1j*orientations[i])
-        )
-        colors = np.linspace(0, 1, data.shape[1])
-        ax.scatter(data[i, :, 0], data[i, :, 1], c=colors, s=s)#[i], cmap=cmr.pride, vmin=-np.pi, vmax=np.pi)
-        ax.scatter(CoM[0], CoM[1], c='red', s=100, marker='1', label='CoM')
-        ax.arrow(
-            CoM[0], CoM[1], 
-            eigenvector[0], eigenvector[1],
-            head_width=size*0.02, head_length=size*0.03, 
-            fc='black', ec='black', linewidth=2, label=r'$\mathbf{v}_1$'
-        )
-        ax.arrow(
-            CoM[0], CoM[1],
-            avg_orientation_vector.real,
-            avg_orientation_vector.imag,
-            head_width=size*0.02, head_length=size*0.03,
-            fc='blue', ec='blue', linewidth=2, label=r'$\langle\mathbf{e}\rangle$'
-        )
-        ax.legend(loc='upper right')
-        fig.savefig(f'{paths_path}/path_step_{i:4}.png')
-    plt.close(fig)
-
-
-def make_animation(folder_path, fps, fname):
-    img_path = folder_path + 'paths'
-    image_files = sorted([os.path.join(img_path, img) for img in os.listdir(img_path) if img.endswith(".png")])
-    clip = ImageSequenceClip(image_files, fps)  # adjust fps (frames per second) as needed
-    clip.write_videofile(f"{folder_path}{fname}.mp4")  # save the animation to a file
-    clip.close()
-    shutil.rmtree(exp_dir + '/paths')
+    return lambda1, lambda2, v1
 
 
 @njit
@@ -169,14 +136,16 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=None):
 
     sns.histplot(distances[mask], ax=ax, kde=True, stat='density')
     ax.set_xlabel(r'$r$')
-    ax.set_ylabel(r'$g(r)$')
+    # ax.set_title(r'$g(r)$')
+    ax.set_title('Pair Correlation Function')
+    ax.set_ylabel('')
 
-    ax.axvline(D, color='g', linestyle='--', label='Particle Diameter')
-    if vision_range <= size/2:
-        ax.axvline(vision_range, color='b', linestyle='--', label='Vision Range')
     if d0 is not None:
         ax.axvline(d0, color='r', linestyle='--', label='d0')
-    ax.legend()
+    # ax.axvline(D, color='g', linestyle='--', label='Particle Diameter')
+    if vision_range <= size/2:
+        ax.axvline(vision_range, color='b', linestyle='--', label='Vision Range')
+        ax.legend()
 
 
 def plot_jensen_shannon(ax, states, size, path):
@@ -199,7 +168,7 @@ def plot_jensen_shannon(ax, states, size, path):
         d[i] = js
     #fig, ax = plt.subplots()
     ax.plot(np.arange(10, 100, 10), d)
-    ax.set_ylabel('Jensen Shannon Distance')
+    ax.set_title('Jensen Shannon Distance')
     ax.set_xlabel('Time Window (%)')
     ax.set_ylim(0, max(d)+0.1)
 
@@ -230,23 +199,22 @@ def plot_global_shape_and_alignment(
 def plot_reward(ax, rewards, stds, reward_scale):
     reduced_rewards = rewards/reward_scale
     ax.plot(reduced_rewards)
-    ax.fill_between(
-        np.arange(len(rewards)), 
-        reduced_rewards-stds, 
-        reduced_rewards+stds, 
-        alpha=0.5
-    )
-    ax.set_ylim(-1.0, 1.0)
-    ax.set_ylabel('Reduced Reward')
-    ax.set_xlabel('Time Step')
-    ax.set_title(f'Test Rewards with scaling {reward_scale}')
+    # ax.fill_between(
+    #     np.arange(len(rewards)), 
+    #     reduced_rewards-stds, 
+    #     reduced_rewards+stds, 
+    #     alpha=0.5
+    # )
+    ax.set_ylim(0.0, 1.1)
+    ax.set_title('Reduced Reward')
+    ax.set_xlabel('Test Time Step')
+    # ax.set_title(f'Test Rewards with scaling {reward_scale}')
 
 
 def plot_order_params(ax, polar_order):
-
     ax.plot(polar_order, label='Polar Order')
-    ax.set_ylabel('Polar Order')
-    ax.set_xlabel('Test Step')
+    ax.set_title('Polar Order')
+    ax.set_xlabel('Test Time Step')
     ax.set_ylim(0., 1.0)
 
 def plot_reward_variance(ax, rewards, time_window):
@@ -258,16 +226,11 @@ def plot_reward_variance(ax, rewards, time_window):
         mean_variances[t] = variances.mean()
     
     ax.plot(mean_variances)
-    ax.set_xlabel('Train Step')
+    ax.set_xlabel('Train Time Step')
     ax.set_title(r'$\langle\sigma^2_R\rangle$' + f'; Time Window: {time_window}')
     
 def plot_obs_correlation(ax, observations):
     t, N, d = observations.shape
-    # flat_obs = observations.reshape(t, N*d)
-    # corr_coef = np.array([
-    #     np.corrcoef(observations[t], observations[t+1], rowvar=False)[0, 1]
-    #     for t in range(t - 1)
-    # ])
     correlations = np.empty(t - 1)
     for i in range(t-1):
         similarities = np.empty(N)
@@ -278,97 +241,88 @@ def plot_obs_correlation(ax, observations):
         correlations[i] = np.mean(similarities)
     
     ax.plot(correlations, label='Cosine Similarity')
-    # ax.plot(corr_coef, label='Correlation Coefficient', alpha=0.5)
-    # ax.legend()
-    ax.set_title('Cosine Similarity between Obs')
-    ax.set_xlabel('Time Step')
-    ax.set_ylim(-1., 1.)
+    ax.set_xlabel('Train Time Step')
+    ax.set_title(
+        # r'$\langle\cos[\angle(\bm{o}_t, \bm{o}_{t+1})]\rangle$'
+        r'$\langle S_C \rangle$'
+        )
+    ax.set_ylim(-1., 1.1)
 
-def plot_moment_of_inertia_params(
+
+
+def valid_angles(thetas):
+    thetas = np.asarray(thetas, dtype=float)
+    mask = np.isfinite(thetas) & (thetas >= -np.pi) & (thetas <= np.pi)
+    return np.ma.array(thetas, mask=~mask)
+
+def circular_stats_angles(thetas):
+    masked = valid_angles(thetas)
+
+    cos_vals = np.ma.cos(masked)
+    sin_vals = np.ma.sin(masked)
+
+    mean_cos = cos_vals.mean(axis=1)
+    mean_sin = sin_vals.mean(axis=1)
+
+    mean_angles = np.ma.arctan2(mean_sin, mean_cos)
+
+    R = np.ma.hypot(mean_cos, mean_sin)               # resultant length
+    circ_std = np.ma.sqrt(-2 * np.ma.log(R))          # circular standard deviation
+
+    return mean_angles, circ_std
+
+
+def plot_orientations(
     ax,
-    thetas,
-    lambda1,
-    lambda2,
-    ev_factor=None
+    thetas
 ):
-    thetas = np.where(thetas > np.pi, np.nan, thetas)
-    mean_thetas = np.nanmean(thetas, axis=1)
-    var_thetas = np.nanvar(thetas, axis=1)
+    mean_thetas, std_thetas = circular_stats_angles(thetas)
 
-    ax2 = ax.twinx()
-    ax2.set_ylabel(r'$\langle \angle(\mathbf{e}, \mathbf{EV})\rangle$')
-    ax2.set_yticks(
+    ax.set_title(r'$\langle \Phi \rangle$')
+    ax.set_yticks(
         [-np.pi, -np.pi/2, 0, np.pi/2, np.pi], 
-        labels=[r'$-\pi$', r'$-\frac{\pi}{2}$', '0', r'$\frac{\pi}{2}$', r'$\pi$']
+        labels=[r'$-\pi$', r'$-\pi/2$', '0', r'$\pi/2$', r'$\pi$']
     )
-    ax2.plot(
+    ax.plot(
         mean_thetas, 
         c='r',
         alpha=0.5,
     )
-    ax2.fill_between(
+    ax.fill_between(
         np.arange(len(mean_thetas)), 
-        mean_thetas-var_thetas, 
-        mean_thetas+var_thetas, 
+        mean_thetas-std_thetas, 
+        mean_thetas+std_thetas, 
         alpha=0.2,
         color='r'
     )
+    ax.set_ylim(-np.pi, np.pi)
+    ax.set_xlabel('Test Time Step')
+
+def plot_ev_ratio(
+    ax,
+    lambda1,
+    lambda2,
+    ev_factor=None
+):
     with np.errstate(divide='ignore', invalid='ignore'):
         ev_ratio = np.divide(lambda1, lambda2)
     ev_mean = np.nanmean(ev_ratio, axis=1)
-    # ev_variance = np.nanvar(ev_ratio, axis=1)
-
-    # lambda1_mean = np.nanmean(lambda1, axis=1)
-    # lambda2_mean = np.nanmean(lambda2, axis=1)
-
-    # lambda1_variance = np.nanvar(lambda1, axis=1)
-    # lambda2_variance = np.nanvar(lambda2, axis=1)
-
-    # ax.plot(
-    #     lambda1_mean, 
-    #     label=r'$\langle \lambda_1 \rangle$', 
-    #     c='b'
-    # )
-    # ax.fill_between(
-    #     np.arange(len(lambda1_mean)), 
-    #     lambda1_mean-lambda1_variance, 
-    #     lambda1_mean+lambda1_variance, 
-    #     alpha=0.2,
-    #     color='b'
-    # )
-    # ax.plot(
-    #     lambda2_mean,
-    #     label=r'$\langle \lambda_2 \rangle$',
-    #     c='g'
-    # )
-    # ax.fill_between(
-    #     np.arange(len(lambda2_mean)),
-    #     lambda2_mean-lambda2_variance,
-    #     lambda2_mean+lambda2_variance,
-    #     alpha=0.2,
-    #     color='g'
-    # )
 
     ax.plot(
-        # lambda1_mean/lambda2_mean,
         ev_mean,
-        label=r'$\langle \lambda_1 / \lambda_2\rangle $',#\rangle /\langle
+        # label=,#\rangle /\langle
         c='g'
     )
-    ax.set_ylabel('Eigenvalues')
-    ax.set_xlabel('Test Step')
-    # try:
-    #     ax.set_ylim(0., max(ev_mean)*1.5)
-    # except:
+    ax.set_title(r'$\langle \lambda_1 / \lambda_2\rangle $')
+    ax.set_xlabel('Test Time Step')
     ax.set_ylim(
         0., 
         round(np.nanmedian(ev_mean)+2*np.nanstd(ev_mean))
     )
-
     if ev_factor is not None:
         ax.axhline(ev_factor, color='b', linestyle='--')#  label='Desired EV Ratio'
     
-    ax.legend(loc='upper right', ncol=3)
+    # ax.legend(loc='upper right', ncol=3)
 
 
 if __name__ == '__main__':
@@ -377,7 +331,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('-j', '--job_id', type=str, default=None)
     parser.add_argument('-e', '--exp_id', type=str, default=None)
-    parser.add_argument('-r', '--reward_type', type=str, default=None)
+    parser.add_argument('-r', '--reward_type', type=str, default='moment_of_inertia')
     parser.add_argument('-s', '--reward_subtype', type=str, default=None)
     args = parser.parse_args()
 
@@ -416,9 +370,15 @@ if __name__ == '__main__':
     orientations = np.reshape(adata['orientation'].values, (-1, config['n_leaders']))
     rewards = np.reshape(adata['prev_reward'].values, (-1, config['n_leaders']))
     try:
-        observations = np.array(train_adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], config['obs_dim']))
+        observations = np.array(
+            train_adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape(
+                (-1, config['n_leaders'], config['obs_dim'])
+            )
     except:
-        observations = np.array(adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape((-1, config['n_leaders'], config['obs_dim']))
+        observations = np.array(
+            adata['prev_obs'].apply(ast.literal_eval).tolist()).reshape(
+                (-1, config['n_leaders'], config['obs_dim'])
+            )
     polar_order = mdata['model_polar_order'].values
     
     theta = np.array(mdata['theta'].apply(ast.literal_eval).tolist()).reshape(-1, config['n_leaders'])
@@ -433,8 +393,7 @@ if __name__ == '__main__':
     max_dist = np.sqrt((config['env_size']**2)/2 )
 
     #### PLOTTING ####
-    # TODO: create plotting for relevant sizes (ev ratio, theta, ...) (is reward dependant).
-    fig, axs = plt.subplots(3, 2, figsize=(10, 10))
+    fig, axs = plt.subplots(2, 3, figsize=(15, 8))
     plot_pair_correlation(
         axs[0, 0],
         states, 
@@ -442,9 +401,7 @@ if __name__ == '__main__':
         config['sigma'],
         min(config['vision_range'], max_dist),
         None
-        )
-    # plot_jensen_shannon(axs[2, 1], states, config['env_size'], exp_dir)
-    #plot_clusters(axs[0, 1], states, config['sigma'])
+    )
     rewards_with_ev_factor = {
         "sin_exp_prod",
         "cos_exp_prod",
@@ -464,35 +421,24 @@ if __name__ == '__main__':
         "harmonic_cos_lorentz",
         "harmonic_sin_lorentz"
     }
-    plot_moment_of_inertia_params(
+
+    plot_ev_ratio(
         axs[0, 1],
-        theta,
         lambda1,
         lambda2,
         config['ev_factor'] if config['reward_subtype'] in rewards_with_ev_factor else None
     )
     plot_reward(axs[1, 0], mean_rewards, stds, config['reward_scale']) 
     plot_order_params(axs[1, 1], polar_order)
-    try:
-        plot_reward_variance(axs[2, 0], train_rewards, 10)
-    except: pass
+    plot_orientations(axs[0, 2], theta)
+    # try:
+    #     plot_reward_variance(axs[0, 2], train_rewards, 10)
+    # except: pass
 
-    plot_obs_correlation(axs[2, 1], observations)
+    plot_obs_correlation(axs[1, 2], observations)
     
     plt.tight_layout()
-    plt.savefig(f'{exp_dir}{mode}_plots.png')
+    plt.savefig(f'{exp_dir}{mode}_plots.pdf')
     plt.close(fig)
-
-    generate_scatter_plots(
-        states, 
-        orientations,
-        config['env_size'],
-        config['sigma'],
-        exp_dir, 
-        plot_frame_skip, 
-        orientations,
-        config['reward_type']
-    )
-    make_animation(exp_dir, config['frame_rate'], f'{mode}_paths')
 
     print(f'done with {mode} plotting')

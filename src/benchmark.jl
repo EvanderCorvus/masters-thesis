@@ -74,6 +74,17 @@ function benchmark_run(model, config, adata)
   return result  
 end
 
+
+function time_run(model, config, adata)
+  @warn "Starting Benchmark Run"
+  # Profile.init(n=10^8, delay=0.001)  # Larger buffer (100M samples)
+  @btime run!(
+    model,
+    100 * config.act_frequency;
+    adata=adata, when=config.act_frequency,
+  )  
+end
+
 function benchmark_model_step(config, leaders, train_flag)
   model = initialize_model(; leaders=leaders, cfg=config, train_flag=train_flag)
   # Compile Step
@@ -107,10 +118,12 @@ function benchmark_agent_step(config, leaders, train_flag)
   return result
 end
 
-result1 = benchmark_model_step(config, leaders, false)
-println("Model Step Benchmark:")
-display(result1)
+# result1 = benchmark_model_step(config, leaders, false)
+# println("Model Step Benchmark:")
+# display(result1)
 
 # result2 = benchmark_agent_step(config, leaders, false)
 # println("Agent Step Benchmark:")
 # display(result2)
+
+time_run(model, config, adata)
