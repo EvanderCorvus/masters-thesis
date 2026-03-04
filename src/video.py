@@ -12,6 +12,7 @@ import pandas as pd
 import ast
 import h5py
 from tqdm import tqdm
+from numba import njit, prange
 
 from plotting import center_of_mass_PBC, eigen_calculation
 
@@ -33,6 +34,7 @@ def generate_scatter_plots(
         colors,
         color_squeme,
         ratio=1.,
+        vision_range=None,
     ):
     paths_path = path+'/paths'
     os.makedirs(paths_path, exist_ok=True)
@@ -65,6 +67,24 @@ def generate_scatter_plots(
         ax.set_ylabel('y')
         ax.set_xlim(0, size)
         ax.set_ylim(0, size)
+        # Draw rotation reward heatmap as background if applicable
+        if color_squeme == 'rotation' and vision_range is not None:
+            _, _, heatmap_vals = reward_heatmap_rotation(
+                data[i], orientations[i],
+                env_size=size,
+                vision_range=vision_range,
+            )
+            ax.imshow(
+                heatmap_vals,
+                origin='lower',
+                extent=[0, size, 0, size],
+                cmap='RdBu',
+                vmin=-1, vmax=1,
+                aspect='equal',
+                interpolation='bilinear',
+                alpha=0.6,
+                zorder=0,
+            )
         # Calculate CoM s.t. PBCs
         CoM = center_of_mass_PBC(data[i], size)
         _, _, eigenvector = eigen_calculation(data[i], size)
@@ -164,6 +184,71 @@ def make_animation(folder_path, fps, fname):
     shutil.rmtree(img_path)
 
 
+def reward_heatmap_rotation(
+    agents_pos: np.ndarray,       # (N, 2)
+    agents_orient: np.ndarray,    # (N,)
+    env_size: float,
+    vision_range: float,
+    grid_resolution: int = 100,
+):
+    xs = np.linspace(0, env_size, grid_resolution)
+    ys = np.linspace(0, env_size, grid_resolution)
+    heatmap_vals = _compute_heatmap_njit(
+        xs, ys, agents_pos, agents_orient, vision_range, grid_resolution
+    )
+    return xs, ys, heatmap_vals
+
+
+@njit(parallel=True, cache=True)
+def _compute_heatmap_njit(xs, ys, agents_pos, agents_orient, vision_range, grid_resolution):
+    n_agents = agents_pos.shape[0]
+    heatmap_vals = np.full((grid_resolution, grid_resolution), np.nan)
+
+    for j in prange(grid_resolution):
+        for i in range(grid_resolution):
+            gx = xs[i]
+            gy = ys[j]
+
+            n_neighbors = 0
+            rel_x = 0.0
+            rel_y = 0.0
+            sin_sum = 0.0
+            cos_sum = 0.0
+
+            for k in range(n_agents):
+                dx = agents_pos[k, 0] - gx
+                dy = agents_pos[k, 1] - gy
+                if dx * dx + dy * dy <= vision_range * vision_range:
+                    n_neighbors += 1
+                    rel_x += dx
+                    rel_y += dy
+                    sin_sum += np.sin(agents_orient[k])
+                    cos_sum += np.cos(agents_orient[k])
+
+            if n_neighbors < 1:
+                continue
+
+            com_x = rel_x / n_neighbors
+            com_y = rel_y / n_neighbors
+            com_norm = np.sqrt(com_x * com_x + com_y * com_y)
+
+            if com_norm < 1e-12:
+                heatmap_vals[j, i] = 0.0
+                continue
+
+            com_x /= com_norm
+            com_y /= com_norm
+
+            mean_orient = np.arctan2(sin_sum / n_neighbors, cos_sum / n_neighbors)
+            x_a = np.cos(mean_orient)
+            y_a = np.sin(mean_orient)
+
+            heatmap_vals[j, i] = x_a * com_y - y_a * com_x
+
+    return heatmap_vals
+
+
+
 if __name__ == '__main__':
     print('Starting Plotting')
     dotenv.load_dotenv()
@@ -228,10 +313,12 @@ if __name__ == '__main__':
             exp_dir, 
             plot_frame_skip, 
             orientations,
-            config['reward_type']
+            config['reward_type'],
+            vision_range=config.get('vision_range'),
         )
-        make_animation(exp_dir, config['frame_rate'], f'{mode}_paths')
+        make_animation(exp_dir, fps=10, fname=f"{args.reward_subtype}_paths")
     elif args.mode == 'snapshot':
+        n_frames = len(states)
         if not 'relative_action_time_scale' in config:
             config['relative_action_time_scale'] = 0.1
         generate_snapshot_grid(
@@ -240,11 +327,11 @@ if __name__ == '__main__':
             config['env_size'],
             config['sigma'],
             exp_dir,
-            1300,
-            1480,
+            int(0.75 * n_frames),
+            int(0.95 * n_frames),
             config['dt'],
             config['relative_action_time_scale'],
             config['rotational_diffusion'],
-            title=f"{args.reward_subtype} - {args.exp_id}"
+            title=f"{args.reward_subtype} - {args.exp_id}",
         )
     print('Plotting Completed.')

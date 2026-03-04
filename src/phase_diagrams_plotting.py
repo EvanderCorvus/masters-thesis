@@ -75,11 +75,12 @@ def plot_heatmap(
     x_label:str,
     y_label:str,
 ):  
-    # Pivot the data to create a 2D grid
+    # Average over duplicate (x, y) combinations, then pivot to create a 2D grid
+    df = df.groupby([x_name, y_name], as_index=False)['avg_normalized_return'].mean()
     heatmap_data = df.pivot(index=y_name, columns=x_name, values='avg_normalized_return')
 
     # Create the heatmap
-    plt.figure(figsize=(7, 5))
+    plt.figure(figsize=(5, 4))
     sns.heatmap(heatmap_data, annot=True, fmt='.2f', cmap='plasma')#, cbar_kws={'label': r'$\langle\sum_t R(t)\rangle$'})
     plt.xlabel(x_label) #+r'$/\sigma$'
     plt.ylabel(y_label)
@@ -95,10 +96,10 @@ AXIS_LABELS = {
     'n_leaders': 'Area Fraction',
     'vision_range': r'Vision Range$/\sigma$',
     'ev_factor': r'$\Gamma$',
-    'relative_action_time_scale': 'Relative Action Time Scale',
+    'relative_action_time_scale': r'$\nu$',
     'reward_scale': 'Reward Scale',
     'obs_space_scale': 'Obs.\ Space Scale',
-    'rotational_diffusion': 'Rotational Diffusion',
+    'rotational_diffusion': r'$D_R$',
 }
 
 
