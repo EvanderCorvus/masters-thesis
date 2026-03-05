@@ -43,9 +43,9 @@ function model_step!(model)
         a.orientation += model.rot_noise_std * randn()
         sine, cosine = sincos(a.orientation)
 
-        a.vel += a.speed .* [cosine, sine]
+        a.vel += a.speed .* SVector{2,Float64}(cosine, sine)
         move_agent!(a, model, model.dt)
-        a.vel = [0.0, 0.0]
+        a.vel = SVector{2,Float64}(0.0, 0.0)
         a.orientation = mod2pi(a.orientation + π) - π
     end
     model.step_count += 1
@@ -130,7 +130,7 @@ function compute_observation(
         obs = crowdedness
     else
         relative_orientation = mean(exp.(1im .* local_orientation))
-        relative_vector = [real(relative_orientation), imag(relative_orientation)]
+        relative_vector = SVector{2,Float64}(real(relative_orientation), imag(relative_orientation))
         
         obs = vcat(crowdedness, relative_vector)
     end
@@ -245,7 +245,7 @@ end
 function reset!(model)
     for a in allagents(model)
         move_agent!(a, model)
-        a.vel = zeros(Float64, 2)
+        a.vel = SVector{2,Float64}(0.0, 0.0)
         a.orientation = rand() * 2π - π
         a.speed = 1.0
     end
@@ -299,7 +299,7 @@ function initialize_model(;
             ABP,
             model;
             diameter=cfg.sigma,
-            vel=zeros(Float64, 2),
+            vel=SVector{2,Float64}(0.0, 0.0),
             vision_range=cfg.vision_range,
             model=leader_model,
             replay_buffer=SingleAgentPrioritizedReplayBuffer(
