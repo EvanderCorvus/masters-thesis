@@ -46,6 +46,10 @@ function train(
       end
     end
 
+    # Free memory and trigger garbage collection
+    adf = nothing
+    GC.gc()
+
     # Double the number of agents until we reach the original target
     if curriculum_learning && episode_id in duplication_episodes
       next_n_leaders = min(current_n_leaders * 2, cfg.n_leaders)

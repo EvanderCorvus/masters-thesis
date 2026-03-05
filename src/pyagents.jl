@@ -222,9 +222,9 @@ class SoftActorCritic(nn.Module):
 
     def act(self, obs, deterministic=True):
         with tr.no_grad():
-            obs = tr.from_numpy(obs).float().to(self.device)
+            obs = tr.as_tensor(obs, dtype=tr.float32, device=self.device)
             action = self.actor(obs, deterministic=deterministic)
-        return action.cpu().detach().numpy()
+        return action.cpu().numpy()
 
     def _update_target_network(self):
         with tr.no_grad():
@@ -264,12 +264,15 @@ class SoftActorCritic(nn.Module):
         td_error_batch = self.loss(q1, target_q) + self.loss(q2, target_q)
         critic_loss = td_error_batch.mean()
 
-        self.critic_optimizer.zero_grad()
+        self.critic_optimizer.zero_grad(set_to_none=True)
         critic_loss.backward()
         tr.nn.utils.clip_grad_norm_(self.critic.parameters(), self.grad_clip_critic)
         self.critic_optimizer.step()
         
         # Update the actor
+        for p in self.critic.parameters():
+            p.requires_grad = False
+
         proposed_action, log_prob = self.actor(state, with_logprob=True, return_sequence=True)
         
         q1, q2 = self.critic(state, proposed_action)
@@ -279,10 +282,13 @@ class SoftActorCritic(nn.Module):
         
         actor_loss = (self.entropy_coeff * log_prob - q).mean()
 
-        self.actor_optimizer.zero_grad()
+        self.actor_optimizer.zero_grad(set_to_none=True)
         actor_loss.backward()
         tr.nn.utils.clip_grad_norm_(self.actor.parameters(), self.grad_clip_actor)
         self.actor_optimizer.step()
+
+        for p in self.critic.parameters():
+            p.requires_grad = True
 
         # Update the target network
         self._update_target_network()
@@ -295,7 +301,7 @@ class SoftActorCritic(nn.Module):
         # Ensure entropy coefficient is positive
         self.entropy_coeff = self.log_alpha.exp()
 
-        replay_buffer.update_priority(info["index"], td_error_batch)
+        replay_buffer.update_priority(info["index"], td_error_batch.detach().cpu().numpy())
         
         return actor_loss.item(), critic_loss.item(), self.entropy_coeff.item()*mean_log_prob.item(), self.entropy_coeff.item()
     
