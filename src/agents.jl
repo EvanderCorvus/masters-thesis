@@ -3,6 +3,7 @@ using Random, LinearAlgebra
 using Base.Threads
 using PyCall
 using NearestNeighbors
+using StaticArrays
 
 include("reward.jl")
 include("utils.jl")
@@ -84,6 +85,14 @@ function model_step!(model)
     end
 end
 
+@inline function pbc_displacement(p1, p2, env_size)
+    dx = p2[1] - p1[1]
+    dy = p2[2] - p1[2]
+    dx -= env_size * round(dx / env_size)
+    dy -= env_size * round(dy / env_size)
+    return SVector{2, Float64}(dx, dy)
+end
+
 function compute_observation(
     agent::ABP, 
     model::StandardABM
@@ -103,8 +112,9 @@ function compute_observation(
     local_orientation[1] = agent.orientation
 
     for (i, neighbor) in pairs(neighbors)
-        delta = neighbor.pos - agent.pos
-        relative_vector = delta .- round.(delta ./ env_size) .* env_size
+        # delta = neighbor.pos - agent.pos
+        # relative_vector = delta .- round.(delta ./ env_size) .* env_size
+        relative_vector = pbc_displacement(agent.pos, neighbor.pos, env_size)
         nns[i, :] = relative_vector
         local_orientation[i+1] = neighbor.orientation
 
@@ -219,8 +229,9 @@ end
 function abp_interaction!(
     a::ABP, b::ABP, epsilon::Float64, env_size::Float64
 )
-    delta = b.pos - a.pos
-    relative_vector = delta .- round.(delta ./ env_size) .* env_size
+    # delta = b.pos - a.pos
+    # relative_vector = delta .- round.(delta ./ env_size) .* env_size
+    relative_vector = pbc_displacement(a.pos, b.pos, env_size)
     d = norm(relative_vector) + eps()  # Avoid division by zero
 
     s_over_d = a.diameter / d
