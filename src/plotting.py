@@ -316,11 +316,11 @@ def plot_ev_ratio(
     ax.set_title(r'$\langle \lambda_1 / \lambda_2\rangle $')
     ax.set_xlabel('Test Time Step')
     ax.set_ylim(
-        0., 
-        round(np.nanmedian(ev_mean)+2*np.nanstd(ev_mean))
+        1., 
+        np.nanmax(ev_mean)*1.1
     )
     if ev_factor is not None:
-        ax.axhline(ev_factor, color='b', linestyle='--')#  label='Desired EV Ratio'
+        ax.axhline(ev_factor, color='b', linestyle='--', label=r'$\Gamma$')
     
     # ax.legend(loc='upper right', ncol=3)
 

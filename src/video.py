@@ -17,7 +17,7 @@ from numba import njit, prange
 from plotting import center_of_mass_PBC, eigen_calculation
 
 plt.rcParams.update({
-    "font.size": 14,
+    "font.size": 12,
     "text.usetex": True,
     "font.family": "serif",
     "font.serif": ["Computer Modern Roman"],
@@ -43,8 +43,9 @@ def generate_scatter_plots(
     start = int((1-ratio)*n_frames)
     idxs = np.arange(start, n_frames, frame_skip)
     # Prepare the figure and axis for Matplotlib
+    fig_size = (5, 5)
     
-    fig, ax = plt.subplots(figsize=(8, 8))
+    fig, ax = plt.subplots(figsize=fig_size)
     ax.set_xlim(0, size)
     ax.set_ylim(0, size)
 
@@ -60,7 +61,7 @@ def generate_scatter_plots(
         if counter % 50 == 0 and counter > 0:
             plt.close(fig)
             gc.collect()
-            fig, ax = plt.subplots(figsize=(8, 8))
+            fig, ax = plt.subplots(figsize=fig_size)
             
         ax.cla()
         ax.set_xlabel('x')
@@ -68,7 +69,8 @@ def generate_scatter_plots(
         ax.set_xlim(0, size)
         ax.set_ylim(0, size)
         # Draw rotation reward heatmap as background if applicable
-        if color_squeme == 'rotation' and vision_range is not None:
+        #   ALWAYS DISABLED FOR NOW
+        if False and color_squeme == 'rotation' and vision_range is not None:
             _, _, heatmap_vals = reward_heatmap_rotation(
                 data[i], orientations[i],
                 env_size=size,
@@ -78,7 +80,7 @@ def generate_scatter_plots(
                 heatmap_vals,
                 origin='lower',
                 extent=[0, size, 0, size],
-                cmap='RdBu',
+                cmap='Greys',
                 vmin=-1, vmax=1,
                 aspect='equal',
                 interpolation='bilinear',
@@ -88,6 +90,8 @@ def generate_scatter_plots(
         # Calculate CoM s.t. PBCs
         CoM = center_of_mass_PBC(data[i], size)
         _, _, eigenvector = eigen_calculation(data[i], size)
+        eigenvector_norm = np.linalg.norm(eigenvector)
+        eigenvector_scaled = eigenvector / eigenvector_norm * 0.2 * size if eigenvector_norm > 1e-12 else eigenvector
         avg_orientation_vector = np.mean(
             np.exp(1j*orientations[i])
         )
@@ -96,7 +100,7 @@ def generate_scatter_plots(
         ax.scatter(CoM[0], CoM[1], c='red', s=100, marker='1', label='CoM')
         ax.arrow(
             CoM[0], CoM[1], 
-            eigenvector[0], eigenvector[1],
+            eigenvector_scaled[0], eigenvector_scaled[1],
             head_width=size*0.02, head_length=size*0.03, 
             fc='black', ec='black', linewidth=2, label=r'$\bm{v}_1$'
         )
@@ -123,28 +127,51 @@ def generate_snapshot_grid(
         dt,
         relative_action_time_scale,
         rotational_diffusion,
-        title=None,
+        fname=None,
+        color_scheme=None,
+        vision_range=None,
+        title='Test Run Snapshots',
     ):
     
     idxs = np.linspace(start_frame, end_frame, 6, dtype=int)
     
-    fig, axes = plt.subplots(2, 3, figsize=(15, 10), sharex=True, sharey=True)
+    fig, axes = plt.subplots(2, 3, figsize=(9, 6), sharex=True, sharey=True, constrained_layout=True)
     axes = axes.flatten()
     act_frequency = np.ceil(relative_action_time_scale/(rotational_diffusion*dt)).astype(int)
 
-    if title:
-        fig.suptitle(title, fontsize=20)
+    fig.suptitle(title, fontsize=14)
 
     bbox = axes[0].get_window_extent().transformed(fig.dpi_scale_trans.inverted())
     ax_width_in = bbox.width
     s = (diameter*ax_width_in/size*72)**2
+    heatmap_im = None
 
     for ax, i in zip(axes, idxs):
         ax.set_xlim(0, size)
         ax.set_ylim(0, size)
-        
+
+        if False and color_scheme == 'rotation' and vision_range is not None:
+            _, _, heatmap_vals = reward_heatmap_rotation(
+                data[i], orientations[i],
+                env_size=size,
+                vision_range=vision_range,
+            )
+            heatmap_im = ax.imshow(
+                heatmap_vals,
+                origin='lower',
+                extent=[0, size, 0, size],
+                cmap='Greys',
+                vmin=-1, vmax=1,
+                aspect='equal',
+                interpolation='bilinear',
+                alpha=0.6,
+                zorder=0,
+            )
+
         CoM = center_of_mass_PBC(data[i], size)
         _, _, eigenvector = eigen_calculation(data[i], size)
+        eigenvector_norm = np.linalg.norm(eigenvector)
+        eigenvector_scaled = eigenvector / eigenvector_norm * 0.2 * size if eigenvector_norm > 1e-12 else eigenvector
         avg_orientation_vector = np.mean(
             np.exp(1j*orientations[i])
         )
@@ -153,7 +180,7 @@ def generate_snapshot_grid(
         ax.scatter(data[i, :, 0], data[i, :, 1], c=colors, s=s)
         ax.arrow(
             CoM[0], CoM[1], 
-            eigenvector[0], eigenvector[1],
+            eigenvector_scaled[0], eigenvector_scaled[1],
             head_width=size*0.02, head_length=size*0.03, 
             fc='black', ec='black', linewidth=2, label=r'$\bm{v}_1$'
         )
@@ -165,14 +192,112 @@ def generate_snapshot_grid(
             fc='blue', ec='blue', linewidth=2, label=r'$\langle\bm{e}\rangle$'
         )
         ax.scatter(CoM[0], CoM[1], c='red', s=100, marker='1', label='CoM')
-        ax.set_title(f't = {i*dt*act_frequency:.1f}')
+        ax.set_title(rf'$t = {i*dt*act_frequency:.1f}$')
         
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc='upper left', bbox_to_anchor=(0, 1), ncol=3)
-    
-    plt.tight_layout()
-    fig.savefig(f'{path}/snapshots.pdf', bbox_inches='tight')
+    # fig.legend(handles, labels, loc='upper left', bbox_to_anchor=(0, 1), ncol=3)
+    fig.legend(handles, labels, loc='upper left', bbox_to_anchor=(0.0, 1.0), 
+           ncol=3, bbox_transform=fig.transFigure)
+
+    if heatmap_im is not None:
+        sm = plt.cm.ScalarMappable(cmap='RdGy', norm=plt.Normalize(vmin=-1, vmax=1))
+        sm.set_array([])
+        cbar = fig.colorbar(sm, ax=axes.tolist(), shrink=0.6, pad=0.02)
+        cbar.set_label(r'$\langle$', fontsize=14)
+
+    fig.savefig(f'{path}/{fname}.pdf', bbox_inches='tight')
     plt.close(fig)
+
+
+def generate_trajectory_plot(
+        data,
+        size,
+        diameter,
+        path,
+        fname='trajectories',
+        ratio=1.,
+        frame_skip=1,
+        color='steelblue',
+        alpha_min=0.04,
+        alpha_max=0.75,
+):
+    """Overlay all frames in the CoM frame into a single scatter plot.
+
+    For every time step the positions of all agents are expressed as
+    minimum-image displacements from *that frame's* PBC center of mass.
+    All of these displaced points are then overlaid in one plot.
+    The alpha channel ramps from *alpha_min* (oldest frame) to *alpha_max*
+    (newest frame) so temporal density is still legible.
+    Marker size is derived from *diameter* in data coordinates, matching
+    the approach used in generate_scatter_plots.
+
+    Parameters
+    ----------
+    data        : ndarray, shape (n_frames, n_agents, 2)
+    size        : float  – side length of the square environment
+    diameter    : float  – agent diameter in data coordinates (used for marker size)
+    path        : str    – output directory
+    fname       : str    – output filename without extension (saved as PDF)
+    ratio       : float  – fraction of trajectory to show (trailing portion)
+    frame_skip  : int    – use every n-th frame to reduce point density
+    color       : str    – matplotlib colour for all agents
+    alpha_min   : float  – alpha for the oldest visible frame (0–1)
+    alpha_max   : float  – alpha for the newest visible frame (0–1)
+    """
+    n_frames, n_agents, _ = data.shape
+    start = int((1 - ratio) * n_frames)
+    idxs = np.arange(start, n_frames, frame_skip)
+    T = len(idxs)
+
+    traj = data[idxs]  # (T, n_agents, 2)
+
+    # Per-frame CoM (PBC-aware), shape (T, 2).
+    coms = np.array([center_of_mass_PBC(traj[t], size) for t in range(T)])
+
+    # Minimum-image displacement of every agent from its *own frame's* CoM.
+    # Result shape: (T, n_agents, 2), values in (-size/2, +size/2].
+    disp = ((traj - coms[:, np.newaxis, :]) + size / 2) % size - size / 2
+
+    # Alpha per frame, broadcast to all agents: shape (T*n_agents,).
+    alphas_per_frame = np.linspace(alpha_min, alpha_max, T)          # (T,)
+    alphas_flat = np.repeat(alphas_per_frame, n_agents)               # (T*n_agents,)
+
+    r, g, b, _ = plt.matplotlib.colors.to_rgba(color)
+    rgba = np.column_stack([
+        np.full(T * n_agents, r),
+        np.full(T * n_agents, g),
+        np.full(T * n_agents, b),
+        alphas_flat,
+    ])
+
+    xs = disp[:, :, 0].ravel()  # (T*n_agents,)
+    ys = disp[:, :, 1].ravel()
+
+    half = size / 2
+    fig, ax = plt.subplots(figsize=(6, 6))
+    ax.set_xlim(-half, half)
+    ax.set_ylim(-half, half)
+    ax.set_xlabel(r'$\Delta x$')
+    ax.set_ylabel(r'$\Delta y$')
+    ax.set_aspect('equal')
+    ax.set_title('Agent positions in CoM frame')
+    ax.axhline(0, color='red', linewidth=0.6, alpha=0.5, zorder=0)
+    ax.axvline(0, color='red', linewidth=0.6, alpha=0.5, zorder=0)
+
+    # Compute marker size from diameter in data coordinates (same as generate_scatter_plots).
+    fig.canvas.draw()
+    p1 = ax.transData.transform((0, 0))
+    p2 = ax.transData.transform((diameter, 0))
+    diameter_px = p2[0] - p1[0]
+    diameter_pt = (diameter_px * 72) / fig.dpi
+    s = diameter_pt ** 2
+
+    ax.scatter(xs, ys, c=rgba, s=s, linewidths=0, rasterized=True)
+
+    os.makedirs(path, exist_ok=True)
+    fig.savefig(f'{path}/{fname}.pdf', bbox_inches='tight', dpi=150)
+    plt.close(fig)
+    print(f'Trajectory plot saved to {path}/{fname}.pdf')
 
 
 def make_animation(folder_path, fps, fname):
@@ -316,7 +441,7 @@ if __name__ == '__main__':
             config['reward_type'],
             vision_range=config.get('vision_range'),
         )
-        make_animation(exp_dir, fps=10, fname=f"{args.reward_subtype}_paths")
+        make_animation(exp_dir, fps=24, fname=f"{args.reward_subtype}_paths")
     elif args.mode == 'snapshot':
         n_frames = len(states)
         if not 'relative_action_time_scale' in config:
@@ -327,11 +452,21 @@ if __name__ == '__main__':
             config['env_size'],
             config['sigma'],
             exp_dir,
+            int(0.65 * n_frames),
             int(0.75 * n_frames),
-            int(0.95 * n_frames),
             config['dt'],
             config['relative_action_time_scale'],
             config['rotational_diffusion'],
-            title=f"{args.reward_subtype} - {args.exp_id}",
+            fname=f"snapshots_{args.reward_subtype}_{args.exp_id[-6:-1]}",
+            color_scheme=config['reward_type'],
+            vision_range=config.get('vision_range'),
+        )
+    elif args.mode == 'trajectory':
+        generate_trajectory_plot(
+            states,
+            config['env_size'],
+            config['sigma'],
+            exp_dir,
+            fname=f"trajectories_{args.reward_subtype}_{args.exp_id[-6:-1]}",
         )
     print('Plotting Completed.')

@@ -203,7 +203,12 @@ function main()
     out=read(`$python_exe /homes/physik/weinmann/juliaagents/src/plotting.py -r $(cfg.reward_type) -s $(cfg.reward_subtype) -e $exp_id`)
     println("Success")
   catch e
-    println("Error running plotting script: ", e)
+    try
+      out=read(`$python_exe /homes/physik/weinmann/juliaagents/src/plotting.py -r $(cfg.reward_type) -s $(cfg.reward_subtype)/$(args["output_dir"])/ -e $exp_id`)
+      println("Success")
+    catch e
+      println("Error running plotting script: ", e)
+    end
   end
   println("Done plotting for $(cfg.reward_type) with subtype $(cfg.reward_subtype) in experiment $exp_id !")
 
