@@ -195,11 +195,24 @@ def plot_ev_ratio(
     )
     ax.set_title(r'$\langle \lambda_1 / \lambda_2\rangle $')
     ax.set_xlabel('Test Time Step')
-    ax.set_ylim(
-        1., 
-        np.nanmax(ev_mean)*1.1
-    )
-    ax.set_yscale('symlog', linthresh=100.0)
+
+    linthresh = 100.0
+    y_min = 1.
+    y_max = np.nanmax(ev_mean) * 1.1
+
+    ax.set_ylim(y_min, y_max)
+    ax.set_yscale('symlog', linthresh=linthresh)
+
+    lin_max = min(linthresh, y_max)
+    lin_ticks = [round(x, 1) for x in np.linspace(y_min, lin_max, 5)]
+    if y_max > linthresh:
+        log_ticks = list(np.logspace(np.log10(linthresh), np.log10(y_max), 6)[1:])
+        ticks = lin_ticks + log_ticks
+    else:
+        ticks = lin_ticks
+    ax.set_yticks(ticks)
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f'{x:g}'))
+
     if ev_factor is not None:
         ax.axhline(ev_factor, color='b', linestyle='--', label=r'$\Gamma$')
         ax.legend(loc='upper right')
@@ -318,7 +331,10 @@ if __name__ == '__main__':
     plot_obs_correlation(axs[1, 2], observations)
     
     plt.tight_layout()
-    plt.savefig(f'{os.getenv("exp_path")}plots/stats_{args.reward_subtype}_{args.exp_id[-7:-1]}.pdf')
+    fig.savefig(
+        f'{os.getenv("exp_path")}plots/stats_{args.reward_subtype}_{os.path.basename(args.exp_id.rstrip("/"))}.pdf', 
+        bbox_inches='tight'
+        )
     plt.close(fig)
 
     print(f'done with {mode} plotting')
