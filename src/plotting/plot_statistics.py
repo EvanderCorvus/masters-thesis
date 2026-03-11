@@ -18,6 +18,7 @@ import pandas as pd
 import ast
 import h5py
 
+from utils import center_of_mass_PBC, eigen_calculation, pair_distances
 
 
 plt.rcParams.update({
@@ -27,107 +28,6 @@ plt.rcParams.update({
     "font.serif": ["Computer Modern Roman"],
     "text.latex.preamble": r"\usepackage{bm}"
 })
-
-@njit
-def dist_PBC(states, size, origin):
-    dx = np.abs(origin - states)
-    dx = np.where(dx > size / 2, size - dx, dx)
-    dist = np.sqrt((dx ** 2).sum(axis=-1))
-    return dist
-
-@njit
-def relative_vectors_pbs(states, size, origin):
-    N, D = states.shape
-    relative_vectors = np.empty((N, D), dtype=np.float64)
-    for i in range(N):
-        #if not mask[sorting_indices[i]]: break
-        delta = states[i] - origin
-        relative_vectors[i] = delta - np.round(delta / size) * size
-    return relative_vectors
-
-@njit
-def center_of_mass_PBC(states, size):
-    thetas = 2*np.pi*states/size
-    center_of_mass = np.empty(states.shape[1], dtype=np.float64)
-    for i in range(states.shape[1]):
-        xi = np.cos(thetas[:, i]).mean()
-        zeta = np.sin(thetas[:, i]).mean()
-        phi = np.arctan2(-zeta, -xi) + np.pi
-        center_of_mass[i] = size*phi/(2*np.pi)
-    return center_of_mass
-
-@njit
-def analytic_eigen_2x2(a, b, d):
-    t = (a + d) * 0.5
-    s = np.sqrt(((a - d) * 0.5)**2 + b**2)
-    lambda1 = t + s   # larger
-    lambda2 = t - s   # smaller
-    if np.abs(b) < 1e-12:
-        # diagonal (or nearly) — choose canonical basis
-        if a >= d:
-            v1 = np.array([1.0, 0.0], dtype=np.float64)
-            # v2 = np.array([0.0, 1.0], dtype=np.float64)
-        else:
-            v1 = np.array([0.0, 1.0], dtype=np.float64)
-            # v2 = np.array([1.0, 0.0], dtype=np.float64)
-    else:
-        v1 = np.array([b, lambda1 - a], dtype=np.float64)
-        v1 /= np.linalg.norm(v1)
-        # v2 = np.array([b, lambda2 - a], dtype=np.float64)
-        # v2 /= np.linalg.norm(v2)
-    
-    # if v1[0] < 0:
-    #     v1[0] *= -1
-    #     v1[1] *= -1
-
-    return lambda1, lambda2, v1
-
-@njit
-def eigen_calculation(states, size):
-    
-    origin = center_of_mass_PBC(states, size)
-    relative_vectors = relative_vectors_pbs(states, size, origin)
-    n_agents = states.shape[0]
-    local_moment_of_inertia = np.zeros((2, 2), dtype=np.float64)
-    for j in range(n_agents):
-        relative_pos = relative_vectors[j]
-        r2 = np.linalg.norm(relative_pos)**2
-
-        local_moment_of_inertia[0][0] += r2 - (relative_pos[0] * relative_pos[0])
-        local_moment_of_inertia[1][1] += r2 - (relative_pos[1] * relative_pos[1])
-        local_moment_of_inertia[0][1] += -(relative_pos[0] * relative_pos[1])
-    
-    local_moment_of_inertia[1][0] = local_moment_of_inertia[0][1]
-    # eigenvalues, eigenvectors = np.linalg.eigh(local_moment_of_inertia)
-    
-    # eigenvec = eigenvectors[np.argmax(eigenvalues)]
-    # if eigenvec[0] < 0: eigenvec*= -1
-
-    lambda1, lambda2, v1 = analytic_eigen_2x2(
-        local_moment_of_inertia[0][0],
-        local_moment_of_inertia[0][1],
-        local_moment_of_inertia[1][1]
-    )
-
-    return lambda1, lambda2, v1
-
-
-@njit
-def pair_distances(states, size):
-    t, N, _ = states.shape
-    distances = np.empty((t, N*(N - 1)//2))
-    for k in range(t):
-        idx = 0
-        dist = np.empty((N*(N-1)//2), dtype=np.float64)
-        for j in range(N):
-            for i in range(j+1, N):
-                d = dist_PBC(states[k, j], size, states[k, i])
-                dist[idx] = d
-                idx += 1
-        distances[k] = dist
-
-    return distances.flatten()
-
 
 def plot_pair_correlation(ax, states, size, D, vision_range, d0=None):
     # Assume that equilibrium is reached after a third of the simulation
@@ -176,26 +76,6 @@ def plot_jensen_shannon(ax, states, size, path):
     # plt.close(fig)
 
 
-def plot_global_shape_and_alignment(
-        ax, 
-        states, 
-        orientation,
-        size, 
-        ev_factor, 
-        decay_factor
-    ):
-    asymmetry = np.empty(states.shape[0])
-    alignment = np.empty(states.shape[0])
-    for i in range(states.shape[0]):
-        ass, ali = global_asymmetry(states[i], size, ev_factor, decay_factor)
-        asymmetry[i] = ass
-        alignment[i] = np.cos(ali-orientation[i].mean())
-    ax.plot(asymmetry, label='Global asymmetry')
-    ax.plot(alignment, label='Global alignment (cosine)')
-    ax.set_xlabel('Test Step')
-    ax.legend()
-
-
 def plot_reward(ax, rewards, stds, reward_scale):
     reduced_rewards = rewards/reward_scale
     ax.plot(reduced_rewards)
@@ -206,7 +86,7 @@ def plot_reward(ax, rewards, stds, reward_scale):
     #     alpha=0.5
     # )
     ax.set_ylim(0.0, 1.1)
-    ax.set_title('Reduced Reward')
+    ax.set_title(r'$\langle r/r_\mathrm{max} \rangle$')
     ax.set_xlabel('Test Time Step')
     # ax.set_title(f'Test Rewards with scaling {reward_scale}')
 
@@ -319,10 +199,10 @@ def plot_ev_ratio(
         1., 
         np.nanmax(ev_mean)*1.1
     )
+    ax.set_yscale('symlog', linthresh=100.0)
     if ev_factor is not None:
         ax.axhline(ev_factor, color='b', linestyle='--', label=r'$\Gamma$')
-    
-    # ax.legend(loc='upper right', ncol=3)
+        ax.legend(loc='upper right')
 
 
 if __name__ == '__main__':
@@ -438,7 +318,7 @@ if __name__ == '__main__':
     plot_obs_correlation(axs[1, 2], observations)
     
     plt.tight_layout()
-    plt.savefig(f'{exp_dir}{mode}_plots.pdf')
+    plt.savefig(f'{os.getenv("exp_path")}plots/stats_{args.reward_subtype}_{args.exp_id[-7:-1]}.pdf')
     plt.close(fig)
 
     print(f'done with {mode} plotting')

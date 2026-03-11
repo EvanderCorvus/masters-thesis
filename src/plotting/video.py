@@ -2,6 +2,8 @@ import os
 
 import numpy as np
 import matplotlib.pyplot as plt
+import cmcrameri.cm as cmc
+
 import dotenv
 import shutil
 import argparse
@@ -13,8 +15,13 @@ import ast
 import h5py
 from tqdm import tqdm
 from numba import njit, prange
+import cmocean
 
-from plotting import center_of_mass_PBC, eigen_calculation
+from utils import center_of_mass_PBC, eigen_calculation
+from eigenvector_kde_plot import generate_eigenvector_kde_plot
+
+
+cmap = cmocean.cm.phase
 
 plt.rcParams.update({
     "font.size": 12,
@@ -23,6 +30,7 @@ plt.rcParams.update({
     "font.serif": ["Computer Modern Roman"],
     "text.latex.preamble": r"\usepackage{bm}"
 })
+
 
 def generate_scatter_plots(
         data, 
@@ -131,6 +139,7 @@ def generate_snapshot_grid(
         color_scheme=None,
         vision_range=None,
         title='Test Run Snapshots',
+        flip_eigen_sign=True,
     ):
     
     idxs = np.linspace(start_frame, end_frame, 6, dtype=int)
@@ -139,8 +148,8 @@ def generate_snapshot_grid(
     axes = axes.flatten()
     act_frequency = np.ceil(relative_action_time_scale/(rotational_diffusion*dt)).astype(int)
 
-    fig.suptitle(title, fontsize=14)
-
+    fig.suptitle(title, fontsize=14, y=1.05)
+    
     bbox = axes[0].get_window_extent().transformed(fig.dpi_scale_trans.inverted())
     ax_width_in = bbox.width
     s = (diameter*ax_width_in/size*72)**2
@@ -150,26 +159,8 @@ def generate_snapshot_grid(
         ax.set_xlim(0, size)
         ax.set_ylim(0, size)
 
-        if False and color_scheme == 'rotation' and vision_range is not None:
-            _, _, heatmap_vals = reward_heatmap_rotation(
-                data[i], orientations[i],
-                env_size=size,
-                vision_range=vision_range,
-            )
-            heatmap_im = ax.imshow(
-                heatmap_vals,
-                origin='lower',
-                extent=[0, size, 0, size],
-                cmap='Greys',
-                vmin=-1, vmax=1,
-                aspect='equal',
-                interpolation='bilinear',
-                alpha=0.6,
-                zorder=0,
-            )
-
         CoM = center_of_mass_PBC(data[i], size)
-        _, _, eigenvector = eigen_calculation(data[i], size)
+        _, _, eigenvector = eigen_calculation(data[i], size, flip_eigen_sign)
         eigenvector_norm = np.linalg.norm(eigenvector)
         eigenvector_scaled = eigenvector / eigenvector_norm * 0.2 * size if eigenvector_norm > 1e-12 else eigenvector
         avg_orientation_vector = np.mean(
@@ -196,7 +187,7 @@ def generate_snapshot_grid(
         
     handles, labels = axes[0].get_legend_handles_labels()
     # fig.legend(handles, labels, loc='upper left', bbox_to_anchor=(0, 1), ncol=3)
-    fig.legend(handles, labels, loc='upper left', bbox_to_anchor=(0.0, 1.0), 
+    fig.legend(handles, labels, loc='upper left', bbox_to_anchor=(0.0, 1.07), 
            ncol=3, bbox_transform=fig.transFigure)
 
     if heatmap_im is not None:
@@ -210,46 +201,50 @@ def generate_snapshot_grid(
 
 
 def generate_trajectory_plot(
-        data,
-        size,
-        diameter,
-        path,
-        fname='trajectories',
-        ratio=1.,
-        frame_skip=1,
-        color='steelblue',
-        alpha_min=0.04,
-        alpha_max=0.75,
+    data,
+    orientations,
+    size,
+    diameter,
+    path,
+    fname='trajectories',
+    ratio=1.,
+    frame_skip=1,
+    alpha=0.01,
+    angle_cmap=cmap,
+    show_arrows=True,
+    arrow_alpha=0.05,
+    flip_eigen_sign=False,
 ):
     """Overlay all frames in the CoM frame into a single scatter plot.
 
     For every time step the positions of all agents are expressed as
     minimum-image displacements from *that frame's* PBC center of mass.
-    All of these displaced points are then overlaid in one plot.
-    The alpha channel ramps from *alpha_min* (oldest frame) to *alpha_max*
-    (newest frame) so temporal density is still legible.
-    Marker size is derived from *diameter* in data coordinates, matching
-    the approach used in generate_scatter_plots.
+    All of these displaced points are overlaid in one plot.  Dot colour
+    encodes the agent's orientation angle via a cyclical colormap.
+    Marker size is derived from *diameter* in data coordinates.
 
     Parameters
     ----------
-    data        : ndarray, shape (n_frames, n_agents, 2)
-    size        : float  – side length of the square environment
-    diameter    : float  – agent diameter in data coordinates (used for marker size)
-    path        : str    – output directory
-    fname       : str    – output filename without extension (saved as PDF)
-    ratio       : float  – fraction of trajectory to show (trailing portion)
-    frame_skip  : int    – use every n-th frame to reduce point density
-    color       : str    – matplotlib colour for all agents
-    alpha_min   : float  – alpha for the oldest visible frame (0–1)
-    alpha_max   : float  – alpha for the newest visible frame (0–1)
+    data         : ndarray, shape (n_frames, n_agents, 2)
+    orientations : ndarray, shape (n_frames, n_agents)  – angles in radians
+    size         : float  – side length of the square environment
+    diameter     : float  – agent diameter in data coordinates (marker size)
+    path         : str    – output directory
+    fname        : str    – output filename without extension (saved as PDF)
+    ratio        : float  – fraction of trajectory to show (trailing portion)
+    frame_skip   : int    – use every n-th frame to reduce point density
+    angle_cmap   : str    – cyclical matplotlib colormap for orientation colour
+    alpha        : float  – constant alpha for all dots (0–1)
+    show_arrows  : bool   – if True, draw per-frame eigenvector and mean-orientation arrows
+    arrow_alpha  : float  – alpha for the arrows (allows overlap visibility)
     """
     n_frames, n_agents, _ = data.shape
     start = int((1 - ratio) * n_frames)
     idxs = np.arange(start, n_frames, frame_skip)
     T = len(idxs)
 
-    traj = data[idxs]  # (T, n_agents, 2)
+    traj = data[idxs]               # (T, n_agents, 2)
+    orient = orientations[idxs]     # (T, n_agents)
 
     # Per-frame CoM (PBC-aware), shape (T, 2).
     coms = np.array([center_of_mass_PBC(traj[t], size) for t in range(T)])
@@ -258,31 +253,26 @@ def generate_trajectory_plot(
     # Result shape: (T, n_agents, 2), values in (-size/2, +size/2].
     disp = ((traj - coms[:, np.newaxis, :]) + size / 2) % size - size / 2
 
-    # Alpha per frame, broadcast to all agents: shape (T*n_agents,).
-    alphas_per_frame = np.linspace(alpha_min, alpha_max, T)          # (T,)
-    alphas_flat = np.repeat(alphas_per_frame, n_agents)               # (T*n_agents,)
+    # Map angles [-pi, pi] -> [0, 1] for the cyclical colormap.
+    angle_norm = (orient + np.pi) / (2 * np.pi)  # (T, n_agents)
+    cmap = plt.get_cmap(angle_cmap)
+    rgb_from_angle = cmap(angle_norm.ravel())[:, :3]    # (T*n_agents, 3)
 
-    r, g, b, _ = plt.matplotlib.colors.to_rgba(color)
-    rgba = np.column_stack([
-        np.full(T * n_agents, r),
-        np.full(T * n_agents, g),
-        np.full(T * n_agents, b),
-        alphas_flat,
-    ])
+    rgba = np.column_stack([rgb_from_angle, np.full(T * n_agents, alpha)])  # (T*n_agents, 4)
 
     xs = disp[:, :, 0].ravel()  # (T*n_agents,)
     ys = disp[:, :, 1].ravel()
 
     half = size / 2
-    fig, ax = plt.subplots(figsize=(6, 6))
+    fig, ax = plt.subplots(figsize=(5, 5))
     ax.set_xlim(-half, half)
     ax.set_ylim(-half, half)
     ax.set_xlabel(r'$\Delta x$')
     ax.set_ylabel(r'$\Delta y$')
     ax.set_aspect('equal')
     ax.set_title('Agent positions in CoM frame')
-    ax.axhline(0, color='red', linewidth=0.6, alpha=0.5, zorder=0)
-    ax.axvline(0, color='red', linewidth=0.6, alpha=0.5, zorder=0)
+    ax.axhline(0, color='grey', linewidth=0.6, alpha=0.5, zorder=0)
+    ax.axvline(0, color='grey', linewidth=0.6, alpha=0.5, zorder=0)
 
     # Compute marker size from diameter in data coordinates (same as generate_scatter_plots).
     fig.canvas.draw()
@@ -293,6 +283,40 @@ def generate_trajectory_plot(
     s = diameter_pt ** 2
 
     ax.scatter(xs, ys, c=rgba, s=s, linewidths=0, rasterized=True)
+
+    # Optionally overlay per-frame eigenvector and mean-orientation arrows.
+    # Since we are already in the CoM frame, every arrow originates at (0, 0).
+    if show_arrows:
+        for t in range(T):
+            _, _, eigenvector = eigen_calculation(traj[t], size, flip_sign=flip_eigen_sign)
+            eigenvector_norm = np.linalg.norm(eigenvector)
+            eigenvector_scaled = (
+                eigenvector / eigenvector_norm * 0.2 * size
+                if eigenvector_norm > 1e-12 else eigenvector
+            )
+            ax.arrow(
+                0, 0,
+                eigenvector_scaled[0], eigenvector_scaled[1],
+                head_width=size * 0.02, head_length=size * 0.03,
+                fc='black', ec='black', linewidth=2, alpha=arrow_alpha,
+            )
+
+
+        # Proxy artists for the legend.
+        import matplotlib.patches as mpatches
+        legend_handles = [
+            mpatches.Patch(color='black', label=r'$\bm{v}_1$'),
+            # mpatches.Patch(color='blue',  label=r'$\langle\bm{e}\rangle$'),
+        ]
+        ax.legend(handles=legend_handles, loc='upper right')
+
+    # Colorbar for orientation angle.
+    sm = plt.cm.ScalarMappable(cmap=angle_cmap, norm=plt.Normalize(vmin=-np.pi, vmax=np.pi))
+    sm.set_array([])
+    cbar = fig.colorbar(sm, ax=ax, pad=0.02, shrink=0.8)
+    cbar.set_label(r'Orientation $\theta$ (rad)')
+    cbar.set_ticks([-np.pi, -np.pi/2, 0, np.pi/2, np.pi])
+    cbar.set_ticklabels([r'$-\pi$', r'$-\pi/2$', r'$0$', r'$\pi/2$', r'$\pi$'])
 
     os.makedirs(path, exist_ok=True)
     fig.savefig(f'{path}/{fname}.pdf', bbox_inches='tight', dpi=150)
@@ -382,6 +406,8 @@ if __name__ == '__main__':
     parser.add_argument('-r', '--reward_type', type=str, default="moment_of_inertia")
     parser.add_argument('-s', '--reward_subtype', type=str, default=None)
     parser.add_argument('-m', '--mode', type=str, default='video')
+    parser.add_argument('-t', '--start', type=float, default=0.9)
+    parser.add_argument('-n', '--end', type=float, default=1.0)
     args = parser.parse_args()
 
 
@@ -435,7 +461,7 @@ if __name__ == '__main__':
             orientations,
             config['env_size'],
             config['sigma'],
-            exp_dir, 
+            os.getenv('exp_path')+"plots",
             plot_frame_skip, 
             orientations,
             config['reward_type'],
@@ -451,22 +477,33 @@ if __name__ == '__main__':
             orientations,
             config['env_size'],
             config['sigma'],
-            exp_dir,
-            int(0.65 * n_frames),
-            int(0.75 * n_frames),
+            os.getenv('exp_path')+"plots",
+            int(args.start * n_frames),
+            int(args.end * n_frames),
             config['dt'],
             config['relative_action_time_scale'],
             config['rotational_diffusion'],
-            fname=f"snapshots_{args.reward_subtype}_{args.exp_id[-6:-1]}",
+            fname=f"snapshots_{args.reward_subtype}_{os.path.basename(args.exp_id.rstrip('/'))}",
             color_scheme=config['reward_type'],
             vision_range=config.get('vision_range'),
         )
     elif args.mode == 'trajectory':
         generate_trajectory_plot(
             states,
+            orientations,
             config['env_size'],
             config['sigma'],
-            exp_dir,
-            fname=f"trajectories_{args.reward_subtype}_{args.exp_id[-6:-1]}",
+            os.getenv('exp_path')+"plots",
+            fname=f"trajectories_{args.reward_subtype}_{os.path.basename(args.exp_id.rstrip('/'))}",
+            # flip_eigen_sign=True,
+            show_arrows=False,
+        )
+    elif args.mode == 'kde':
+        generate_eigenvector_kde_plot(
+            states,
+            config['env_size'],
+            os.getenv('exp_path')+"plots",
+            fname=f"eigenvector_kde_{args.reward_subtype}_{os.path.basename(args.exp_id.rstrip('/'))}",
+            angle_cmap=cmap,
         )
     print('Plotting Completed.')

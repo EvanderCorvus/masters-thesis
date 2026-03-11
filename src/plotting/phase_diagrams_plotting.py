@@ -74,6 +74,7 @@ def plot_heatmap(
     y_name:str,
     x_label:str,
     y_label:str,
+    fname: str = None,
 ):  
     # Average over duplicate (x, y) combinations, then pivot to create a 2D grid
     df = df.groupby([x_name, y_name], as_index=False)['avg_normalized_return'].mean()
@@ -86,7 +87,8 @@ def plot_heatmap(
     plt.ylabel(y_label)
     plt.title(r'$\langle\sum_t r_t/r_\mathrm{max}\rangle$')
     plt.tight_layout()
-    plt.savefig(f'{save_path}phase_diagram_{x_name}_{y_name}.pdf', format="pdf", dpi=300, bbox_inches="tight")
+    out_path = fname if fname is not None else f'{save_path}phase_diagram_{x_name}_{y_name}.pdf'
+    plt.savefig(out_path, format="pdf", dpi=300, bbox_inches="tight")
     plt.close()
 
     return df

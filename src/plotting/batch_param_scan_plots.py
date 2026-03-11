@@ -66,8 +66,8 @@ def process_results_dir(results_dir: str):
                 continue
 
             exp_dir = scan_folder_entry.path + '/'
-            save_name = f"{reward_type}_{x_name}-{y_name}" + (f"_{label}" if label else '')
-            save_path = os.path.join(plots_dir, save_name + '_')
+            fname = f"diagram_{reward_type}_{x_name}-{y_name}" + (f"_{label}" if label else '') + '.pdf'
+            save_path = os.path.join(plots_dir, fname)
 
             print(f"\n  Processing scan: '{folder_name}' (x={x_name}, y={y_name}" + (f", label={label}" if label else '') + ')')
             print(f"  Directory: {exp_dir}")
@@ -80,14 +80,15 @@ def process_results_dir(results_dir: str):
                 )
                 plot_heatmap(
                     df=df,
-                    save_path=save_path,
+                    save_path=plots_dir,
                     x_name=x_name,
                     y_name=y_name,
                     x_label=get_axis_label(x_name),
                     y_label=get_axis_label(y_name),
+                    fname=save_path,
                 )
                 plot_scan_stats(df)
-                print(f"  ✓ Saved: {save_path}phase_diagram_{x_name}_{y_name}.pdf")
+                print(f"  ✓ Saved: {save_path}")
                 total_plots += 1
             except Exception as e:
                 print(f"  ✗ Error processing '{folder_name}': {e}")
