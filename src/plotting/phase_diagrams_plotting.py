@@ -6,7 +6,7 @@ import json
 import seaborn as sns
 from typing import Optional
 
-from fig_style import apply_style, FONT_SIZE, FIG_W
+from fig_style import apply_style, FONT_SIZE, FIG_W, FIG_H
 
 apply_style()
 
@@ -70,29 +70,12 @@ def plot_heatmap(
     x_label: str,
     y_label: str,
     fname: str = None,
-    target_width: float = FIG_W,  # width at which this figure will be included in the document
 ):
     # Average over duplicate (x, y) combinations, then pivot to create a 2D grid
     df = df.groupby([x_name, y_name], as_index=False)['avg_normalized_return'].mean()
     heatmap_data = df.pivot(index=y_name, columns=x_name, values='avg_normalized_return')
 
-    n_rows, n_cols = heatmap_data.shape
-
-    # Fixed outer margins in inches (left: ylabel+yticks, bottom: xlabel+xticks,
-    # top: small padding, right: colorbar + its label)
-    L, B, T, R = 0.75, 0.60, 0.15, 0.90
-
-    # Cell size is derived from target_width so fig_w == target_width exactly.
-    # This means no LaTeX scaling occurs and all fonts appear at their coded size.
-    cell = (target_width - L - R) / n_cols
-    ax_w = cell * n_cols   # = target_width - L - R
-    ax_h = cell * n_rows   # square cells
-
-    fig_w = L + ax_w + R   # = target_width
-    fig_h = T + ax_h + B
-
-    fig = plt.figure(figsize=(fig_w, fig_h))
-    ax = fig.add_axes([L / fig_w, B / fig_h, ax_w / fig_w, ax_h / fig_h])
+    fig, ax = plt.subplots(figsize=(FIG_W, FIG_H))
 
     sns.heatmap(
         heatmap_data,
@@ -107,8 +90,9 @@ def plot_heatmap(
     ax.set_xlabel(x_label)
     ax.set_ylabel(y_label)
 
+    fig.tight_layout()
     out_path = fname if fname is not None else f'{save_path}phase_diagram_{x_name}_{y_name}.pdf'
-    fig.savefig(out_path, format='pdf', dpi=300, bbox_inches='tight')
+    fig.savefig(out_path, format='pdf', dpi=300)
     plt.close()
 
     return df

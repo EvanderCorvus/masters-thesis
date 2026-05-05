@@ -386,19 +386,16 @@ if __name__ == '__main__':
 
     n_plots = 3 + len(extra_plots)
 
-    # Heights: 1 row → each panel is landscape (FIG_W/3 wide), use ~1.8× panel height.
-    # 2 rows → FIG_W/PHI gives each panel a golden-ratio aspect ratio.
-    _h1 = FIG_W / (3 * PHI) * 1.8   # ≈ 2.34 in
-    _h2 = FIG_H                       # ≈ 3.89 in
-
+    # All multi-panel figures use (FIG_W, FIG_H): golden ratio applies to the whole figure.
+    # tight_layout() (called before save) handles spacing naturally without squeezing content.
     if n_plots == 3:
-        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, _h1), constrained_layout=True)
+        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, FIG_H))
         axs = list(_axs)
     elif n_plots == 4:
-        fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, _h2), constrained_layout=True)
+        fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, FIG_H))
         axs = list(_axs.flatten())
     else:  # n_plots == 5
-        fig = plt.figure(figsize=(FIG_W, _h2), constrained_layout=True)
+        fig = plt.figure(figsize=(FIG_W, FIG_H))
         gs = fig.add_gridspec(2, 6)
         axs = [
             fig.add_subplot(gs[0, 0:2]),
@@ -432,10 +429,10 @@ if __name__ == '__main__':
             )
 
     add_subplot_reference_labels(axs)
+    fig.tight_layout()
 
     fig.savefig(
-        f'{os.getenv("exp_path")}plots/stats/stats_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}.pdf', 
-        bbox_inches='tight'
+        f'{os.getenv("exp_path")}plots/stats/stats_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}.pdf',
         )
     plt.close(fig)
 
