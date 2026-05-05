@@ -200,7 +200,7 @@ def _index_to_subplot_label(index):
     return label
 
 
-def add_subplot_reference_labels(axs, x=0.02, y=0.98, fontsize=FONT_SIZE):
+def add_subplot_reference_labels(axs, x=-0.12, y=0.98, fontsize=FONT_SIZE):
     for i, ax in enumerate(axs):
         label = _index_to_subplot_label(i)
         ax.text(
@@ -209,16 +209,10 @@ def add_subplot_reference_labels(axs, x=0.02, y=0.98, fontsize=FONT_SIZE):
             f'({label})',
             transform=ax.transAxes,
             va='top',
-            ha='left',
+            ha='center',
             fontsize=fontsize,
             fontweight='bold',
-            zorder=10,
-            bbox=dict(
-                facecolor='white',
-                edgecolor='none',
-                alpha=0.95,
-                boxstyle='round,pad=0.2'
-            )
+            clip_on=False,
         )
 
 

@@ -6,7 +6,7 @@ import json
 import seaborn as sns
 from typing import Optional
 
-from fig_style import apply_style, SQUARE_W
+from fig_style import apply_style, FONT_SIZE
 
 apply_style()
 
@@ -64,28 +64,46 @@ def parse_data(
 
 def plot_heatmap(
     df: pd.DataFrame,
-    save_path:str,
-    x_name:str,
-    y_name:str,
-    x_label:str,
-    y_label:str,
+    save_path: str,
+    x_name: str,
+    y_name: str,
+    x_label: str,
+    y_label: str,
     fname: str = None,
-):  
+    cell: float = 0.5,  # inches per grid cell
+):
     # Average over duplicate (x, y) combinations, then pivot to create a 2D grid
     df = df.groupby([x_name, y_name], as_index=False)['avg_normalized_return'].mean()
     heatmap_data = df.pivot(index=y_name, columns=x_name, values='avg_normalized_return')
 
-    # Create the heatmap.  Square figure → include at \includegraphics[width=0.5\textwidth]{...}
-    plt.figure(figsize=(SQUARE_W, SQUARE_W))
+    n_rows, n_cols = heatmap_data.shape
+    ax_w = cell * n_cols
+    ax_h = cell * n_rows
+
+    # Fixed outer margins in inches (left: ylabel+yticks, bottom: xlabel+xticks,
+    # top: small padding, right: colorbar + its label)
+    L, B, T, R = 0.75, 0.60, 0.15, 0.90
+    fig_w = L + ax_w + R
+    fig_h = T + ax_h + B
+
+    fig = plt.figure(figsize=(fig_w, fig_h))
+    ax = fig.add_axes([L / fig_w, B / fig_h, ax_w / fig_w, ax_h / fig_h])
+
     sns.heatmap(
-        heatmap_data, annot=True, fmt='.2f', cmap='plasma',
+        heatmap_data,
+        annot=True,
+        fmt='.2f',
+        cmap='plasma',
+        annot_kws={'fontsize': FONT_SIZE - 3},
         cbar_kws={'label': r'$\mathcal{J}$'},
+        ax=ax,
     )
-    plt.xlabel(x_label)
-    plt.ylabel(y_label)
-    plt.tight_layout()
+    ax.invert_yaxis()
+    ax.set_xlabel(x_label)
+    ax.set_ylabel(y_label)
+
     out_path = fname if fname is not None else f'{save_path}phase_diagram_{x_name}_{y_name}.pdf'
-    plt.savefig(out_path, format="pdf", dpi=300, bbox_inches="tight")
+    fig.savefig(out_path, format='pdf', dpi=300, bbox_inches='tight')
     plt.close()
 
     return df
