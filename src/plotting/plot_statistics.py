@@ -48,6 +48,7 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
         legend_handles.append(Line2D([], [], color='b', linestyle='--', label='Vision Range'))
 
     ax.legend(handles=legend_handles)
+    ax.set_title('Pair Correlation Function')
 
 
 def plot_jensen_shannon(ax, states, size, path):
@@ -90,6 +91,7 @@ def plot_reward(ax, rewards, stds, reward_scale):
     ax.set_ylim(0.0, 1.1)
     ax.set_ylabel(r'$\langle r/r_\mathrm{max} \rangle$')
     ax.set_xlabel('Test time step')
+    ax.set_title(r'$\langle r/r_\mathrm{max} \rangle$')
 
 
 def plot_order_params(ax, polar_order):
@@ -97,6 +99,7 @@ def plot_order_params(ax, polar_order):
     ax.set_ylabel(r'$P$')
     ax.set_xlabel('Test time step')
     ax.set_ylim(0., 1.1)
+    ax.set_title('Polar Order')
 
 def plot_reward_variance(ax, rewards, time_window):
     T, N = rewards.shape
@@ -175,6 +178,7 @@ def plot_orientations(
     )
     ax.set_ylim(-np.pi, np.pi)
     ax.set_xlabel('Test time step')
+    ax.set_title(r'$\langle\Phi\rangle$')
 
 def round_to_half(x):
     """Round to nearest integer or .5, whichever is closer."""
@@ -203,7 +207,13 @@ def _index_to_subplot_label(index):
 def add_subplot_reference_labels(axs, fontsize=FONT_SIZE * RENDER_SCALE):
     for i, ax in enumerate(axs):
         label = _index_to_subplot_label(i)
-        ax.set_title(f'({label})', loc='left', fontsize=fontsize, fontweight='bold')
+        ax.text(
+            0.02, 0.97, f'({label})',
+            transform=ax.transAxes,
+            ha='left', va='top',
+            fontsize=fontsize, fontweight='bold',
+            clip_on=False,
+        )
 
 
 def plot_ev_ratio(
@@ -257,6 +267,7 @@ def plot_ev_ratio(
         ax.grid(True, which='minor', axis='y', linestyle=':', linewidth=0.5, alpha=0.4)
     ax.grid(True, which='major', axis='y', linestyle='-', linewidth=0.5, alpha=0.4)
 
+    ax.set_title(r'$\langle\lambda_1/\lambda_2\rangle$')
     if ev_factor is not None:
         ax.axhline(ev_factor, color='b', linestyle='--', label=r'$\Gamma$')
         ax.legend(loc='upper right')
