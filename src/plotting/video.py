@@ -142,9 +142,10 @@ def generate_snapshot_grid(
         flip_eigen_sign=True,
     ):
     
-    idxs = np.linspace(start_frame, end_frame, 6, dtype=int)
+    end_frame = min(end_frame, len(data) - 1)
+    idxs = np.linspace(start_frame, end_frame, 4, dtype=int)
     
-    fig, axes = plt.subplots(2, 3, figsize=(9, 6), sharex=True, sharey=True, constrained_layout=True)
+    fig, axes = plt.subplots(1, 4, figsize=(12, 3.5), sharex=True, sharey=True, constrained_layout=True)
     axes = axes.flatten()
     act_frequency = np.ceil(relative_action_time_scale/(rotational_diffusion*dt)).astype(int)
 
@@ -158,9 +159,10 @@ def generate_snapshot_grid(
     for ax, i in zip(axes, idxs):
         ax.set_xlim(0, size)
         ax.set_ylim(0, size)
+        ax.set_aspect('equal')
 
         CoM = center_of_mass_PBC(data[i], size)
-        _, _, eigenvector = eigen_calculation(data[i], size, flip_eigen_sign)
+        _, _, eigenvector = eigen_calculation(data[i], size, flip_sign=flip_eigen_sign)
         eigenvector_norm = np.linalg.norm(eigenvector)
         eigenvector_scaled = eigenvector / eigenvector_norm * 0.2 * size if eigenvector_norm > 1e-12 else eigenvector
         avg_orientation_vector = np.mean(
@@ -209,7 +211,7 @@ def generate_trajectory_plot(
     fname='trajectories',
     ratio=1.,
     frame_skip=1,
-    alpha=0.01,
+    alpha=0.05,
     angle_cmap=cmap,
     show_arrows=True,
     arrow_alpha=0.05,
@@ -283,32 +285,6 @@ def generate_trajectory_plot(
     s = diameter_pt ** 2
 
     ax.scatter(xs, ys, c=rgba, s=s, linewidths=0, rasterized=True)
-
-    # Optionally overlay per-frame eigenvector and mean-orientation arrows.
-    # Since we are already in the CoM frame, every arrow originates at (0, 0).
-    if show_arrows:
-        for t in range(T):
-            _, _, eigenvector = eigen_calculation(traj[t], size, flip_sign=flip_eigen_sign)
-            eigenvector_norm = np.linalg.norm(eigenvector)
-            eigenvector_scaled = (
-                eigenvector / eigenvector_norm * 0.2 * size
-                if eigenvector_norm > 1e-12 else eigenvector
-            )
-            ax.arrow(
-                0, 0,
-                eigenvector_scaled[0], eigenvector_scaled[1],
-                head_width=size * 0.02, head_length=size * 0.03,
-                fc='black', ec='black', linewidth=2, alpha=arrow_alpha,
-            )
-
-
-        # Proxy artists for the legend.
-        import matplotlib.patches as mpatches
-        legend_handles = [
-            mpatches.Patch(color='black', label=r'$\bm{v}_1$'),
-            # mpatches.Patch(color='blue',  label=r'$\langle\bm{e}\rangle$'),
-        ]
-        ax.legend(handles=legend_handles, loc='upper right')
 
     # Colorbar for orientation angle.
     sm = plt.cm.ScalarMappable(cmap=angle_cmap, norm=plt.Normalize(vmin=-np.pi, vmax=np.pi))
@@ -486,6 +462,7 @@ if __name__ == '__main__':
             fname=f"snapshots_{args.reward_subtype}_{os.path.basename(args.exp_id.rstrip('/'))}",
             color_scheme=config['reward_type'],
             vision_range=config.get('vision_range'),
+            flip_eigen_sign=True,
         )
     elif args.mode == 'trajectory':
         generate_trajectory_plot(
@@ -495,7 +472,7 @@ if __name__ == '__main__':
             config['sigma'],
             os.getenv('exp_path')+"plots",
             fname=f"trajectories_{args.reward_subtype}_{os.path.basename(args.exp_id.rstrip('/'))}",
-            # flip_eigen_sign=True,
+            flip_eigen_sign=True,
             show_arrows=False,
         )
     elif args.mode == 'kde':

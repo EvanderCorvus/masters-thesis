@@ -226,6 +226,21 @@ class SoftActorCritic(nn.Module):
             action = self.actor(obs, deterministic=deterministic)
         return action.cpu().numpy()
 
+    def get_action_dist_params(self, obs):
+        with tr.no_grad():
+            obs = tr.as_tensor(obs, dtype=tr.float32, device=self.device)
+            if self.recurrent:
+                x, _ = self.actor.net(obs)
+                x = x[:, -1, :]
+            else:
+                x = self.actor.net(obs)
+            
+            mu = self.actor.mu_layer(x)
+            log_std = self.actor.log_std_layer(x)
+            log_std = tr.clamp(log_std, self.actor.log_std_min, self.actor.log_std_max)
+            std = tr.exp(log_std)
+        return mu.cpu().numpy(), std.cpu().numpy()
+
     def _update_target_network(self):
         with tr.no_grad():
             for p, p_target in zip(self.critic.parameters(), self.target_critic.parameters()):
