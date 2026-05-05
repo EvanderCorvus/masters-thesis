@@ -77,12 +77,17 @@ def plot_heatmap(
 
     fig, ax = plt.subplots(figsize=(FIG_W, FIG_H))
 
+    # Scale annotation font with grid density: FONT_SIZE is correct for a ~5×5 grid;
+    # sparser grids get larger cells and need a proportionally bigger font to fill them.
+    _ref_n = 5
+    annot_fs = max(FONT_SIZE, FONT_SIZE * _ref_n / max(n_rows, n_cols))
+
     sns.heatmap(
         heatmap_data,
         annot=True,
         fmt='.2f',
         cmap='plasma',
-        annot_kws={'fontsize': FONT_SIZE},
+        annot_kws={'fontsize': annot_fs},
         cbar_kws={'label': r'$\mathcal{J}$'},
         ax=ax,
     )
