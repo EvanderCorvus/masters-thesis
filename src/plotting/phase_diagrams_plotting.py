@@ -80,7 +80,9 @@ def plot_heatmap(
 
     # Scale annotation font with grid density: FONT_SIZE is correct for a ~5×5 grid;
     # sparser grids get larger cells and need a proportionally bigger font to fill them.
-    _ref_n = 5
+    # ref_n: grid size at which annotation = FONT_SIZE in the document.
+    # Larger ref_n → bigger annotations for all grids up to that size.
+    _ref_n = 8
     annot_fs = max(FONT_SIZE, FONT_SIZE * _ref_n / max(n_rows, n_cols)) * RENDER_SCALE
 
     sns.heatmap(
