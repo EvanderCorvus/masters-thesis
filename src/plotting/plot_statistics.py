@@ -200,20 +200,10 @@ def _index_to_subplot_label(index):
     return label
 
 
-def add_subplot_reference_labels(axs, x=-0.20, y=0.98, fontsize=FONT_SIZE):
+def add_subplot_reference_labels(axs, fontsize=FONT_SIZE):
     for i, ax in enumerate(axs):
         label = _index_to_subplot_label(i)
-        ax.text(
-            x,
-            y,
-            f'({label})',
-            transform=ax.transAxes,
-            va='top',
-            ha='center',
-            fontsize=fontsize,
-            fontweight='bold',
-            clip_on=False,
-        )
+        ax.set_title(f'({label})', loc='left', fontsize=fontsize, fontweight='bold')
 
 
 def plot_ev_ratio(
@@ -397,9 +387,9 @@ if __name__ == '__main__':
     n_plots = 3 + len(extra_plots)
 
     # Heights: 1 row → each panel is landscape (FIG_W/3 wide), use ~1.8× panel height.
-    # 2 rows → 85% of FIG_W gives each panel ~2.5 in height (less cramped than FIG_H).
+    # 2 rows → FIG_W/PHI gives each panel a golden-ratio aspect ratio.
     _h1 = FIG_W / (3 * PHI) * 1.8   # ≈ 2.34 in
-    _h2 = FIG_W * 0.85               # ≈ 5.35 in — more room for 2×2 grid
+    _h2 = FIG_H                       # ≈ 3.89 in
 
     if n_plots == 3:
         fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, _h1), constrained_layout=True)

@@ -70,48 +70,42 @@ def plot_heatmap(
     x_label: str,
     y_label: str,
     fname: str = None,
-    cell: float = 0.5,  # inches per grid cell
+    target_width: float = FIG_W,  # width at which this figure will be included in the document
 ):
     # Average over duplicate (x, y) combinations, then pivot to create a 2D grid
     df = df.groupby([x_name, y_name], as_index=False)['avg_normalized_return'].mean()
     heatmap_data = df.pivot(index=y_name, columns=x_name, values='avg_normalized_return')
 
     n_rows, n_cols = heatmap_data.shape
-    ax_w = cell * n_cols
-    ax_h = cell * n_rows
 
     # Fixed outer margins in inches (left: ylabel+yticks, bottom: xlabel+xticks,
     # top: small padding, right: colorbar + its label)
     L, B, T, R = 0.75, 0.60, 0.15, 0.90
-    fig_w = L + ax_w + R
-    fig_h = T + ax_h + B
 
-    # Scale fonts so they appear as FONT_SIZE after the figure is scaled to FIG_W in the document.
-    # For fig_w < FIG_W the figure is enlarged in LaTeX, so code fonts must be proportionally smaller.
-    doc_scale = fig_w / FIG_W
-    annot_fs = FONT_SIZE * doc_scale
+    # Cell size is derived from target_width so fig_w == target_width exactly.
+    # This means no LaTeX scaling occurs and all fonts appear at their coded size.
+    cell = (target_width - L - R) / n_cols
+    ax_w = cell * n_cols   # = target_width - L - R
+    ax_h = cell * n_rows   # square cells
+
+    fig_w = L + ax_w + R   # = target_width
+    fig_h = T + ax_h + B
 
     fig = plt.figure(figsize=(fig_w, fig_h))
     ax = fig.add_axes([L / fig_w, B / fig_h, ax_w / fig_w, ax_h / fig_h])
 
-    with plt.rc_context({
-        'font.size':       FONT_SIZE * doc_scale,
-        'axes.labelsize':  FONT_SIZE * doc_scale,
-        'xtick.labelsize': (FONT_SIZE - 1) * doc_scale,
-        'ytick.labelsize': (FONT_SIZE - 1) * doc_scale,
-    }):
-        sns.heatmap(
-            heatmap_data,
-            annot=True,
-            fmt='.2f',
-            cmap='plasma',
-            annot_kws={'fontsize': annot_fs},
-            cbar_kws={'label': r'$\mathcal{J}$'},
-            ax=ax,
-        )
-        ax.invert_yaxis()
-        ax.set_xlabel(x_label)
-        ax.set_ylabel(y_label)
+    sns.heatmap(
+        heatmap_data,
+        annot=True,
+        fmt='.2f',
+        cmap='plasma',
+        annot_kws={'fontsize': FONT_SIZE},
+        cbar_kws={'label': r'$\mathcal{J}$'},
+        ax=ax,
+    )
+    ax.invert_yaxis()
+    ax.set_xlabel(x_label)
+    ax.set_ylabel(y_label)
 
     out_path = fname if fname is not None else f'{save_path}phase_diagram_{x_name}_{y_name}.pdf'
     fig.savefig(out_path, format='pdf', dpi=300, bbox_inches='tight')
