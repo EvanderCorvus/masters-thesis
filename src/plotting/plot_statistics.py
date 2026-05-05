@@ -21,7 +21,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from utils import center_of_mass_PBC, eigen_calculation, pair_distances
-from fig_style import apply_style, FIG_W, FIG_H, PHI, FONT_SIZE
+from fig_style import apply_style, FIG_W, FIG_H, PHI, FONT_SIZE, RENDER_SCALE
 
 apply_style()
 
@@ -200,7 +200,7 @@ def _index_to_subplot_label(index):
     return label
 
 
-def add_subplot_reference_labels(axs, fontsize=FONT_SIZE):
+def add_subplot_reference_labels(axs, fontsize=FONT_SIZE * RENDER_SCALE):
     for i, ax in enumerate(axs):
         label = _index_to_subplot_label(i)
         ax.set_title(f'({label})', loc='left', fontsize=fontsize, fontweight='bold')
@@ -389,13 +389,13 @@ if __name__ == '__main__':
     # All multi-panel figures use (FIG_W, FIG_H): golden ratio applies to the whole figure.
     # tight_layout() (called before save) handles spacing naturally without squeezing content.
     if n_plots == 3:
-        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W * 2, FIG_H * 2))
+        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, FIG_H))
         axs = list(_axs)
     elif n_plots == 4:
-        fig, _axs = plt.subplots(2, 2, figsize=(FIG_W * 2, FIG_H * 2))
+        fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, FIG_H))
         axs = list(_axs.flatten())
     else:  # n_plots == 5
-        fig = plt.figure(figsize=(FIG_W * 2, FIG_H * 2))
+        fig = plt.figure(figsize=(FIG_W, FIG_H))
         gs = fig.add_gridspec(2, 6)
         axs = [
             fig.add_subplot(gs[0, 0:2]),

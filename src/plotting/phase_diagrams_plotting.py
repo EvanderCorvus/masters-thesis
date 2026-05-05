@@ -6,7 +6,7 @@ import json
 import seaborn as sns
 from typing import Optional
 
-from fig_style import apply_style, FONT_SIZE, FIG_W, FIG_H
+from fig_style import apply_style, FONT_SIZE, FIG_W, FIG_H, RENDER_SCALE
 
 apply_style()
 
@@ -75,12 +75,13 @@ def plot_heatmap(
     df = df.groupby([x_name, y_name], as_index=False)['avg_normalized_return'].mean()
     heatmap_data = df.pivot(index=y_name, columns=x_name, values='avg_normalized_return')
 
-    fig, ax = plt.subplots(figsize=(FIG_W, FIG_H))
+    # Heatmaps are included at 0.5\linewidth, so render at half the full scale.
+    fig, ax = plt.subplots(figsize=(FIG_W / 2, FIG_H / 2))
 
     # Scale annotation font with grid density: FONT_SIZE is correct for a ~5×5 grid;
     # sparser grids get larger cells and need a proportionally bigger font to fill them.
     _ref_n = 5
-    annot_fs = max(FONT_SIZE, FONT_SIZE * _ref_n / max(n_rows, n_cols))
+    annot_fs = max(FONT_SIZE, FONT_SIZE * _ref_n / max(n_rows, n_cols)) * RENDER_SCALE
 
     sns.heatmap(
         heatmap_data,

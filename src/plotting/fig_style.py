@@ -2,37 +2,42 @@
 Shared figure style constants for thesis-ready matplotlib output.
 
 A4 text width (210 mm − 2×25 mm margins = 160 mm = 6.299 in) is used as the
-reference width.  Figures saved at these dimensions can be included in LaTeX
-without rescaling, so matplotlib's font.size directly corresponds to point
-sizes in the compiled document.
+reference document width. RENDER_SCALE decouples the saved file size from the
+document size:
 
-Usage in each plotting file:
-    from fig_style import apply_style, FIG_W, FIG_H, SQUARE_W, FONT_SIZE
-    apply_style()
+  - RENDER_SCALE = 1  →  figure saved at exactly A4 text width; include in LaTeX
+                          with \\includegraphics[width=\\textwidth]{fig.pdf}
+  - RENDER_SCALE = 2  →  figure saved at 2× text width; include with the same
+                          \\includegraphics[width=\\textwidth]{fig.pdf} and LaTeX
+                          scales it to 0.5×, so all fonts appear at FONT_SIZE pt
+                          in the compiled document — but the raw PDF is twice as
+                          large and comfortable to read on screen.
 
-LaTeX inclusion:
-    Full-width figures:  \\includegraphics[width=\\textwidth]{fig.pdf}
-    Square figures:      \\includegraphics[width=0.5\\textwidth]{fig.pdf}
+Changing RENDER_SCALE is the only knob needed; FIG_W, FIG_H, and the rcParams
+font sizes all derive from it automatically.
 """
 import matplotlib.pyplot as plt
 import numpy as np
 
-PHI          = (1.0 + np.sqrt(5.0)) / 2.0   # golden ratio ≈ 1.618
-TEXTWIDTH_IN = 6.299   # A4 160 mm text width in inches
-FONT_SIZE    = 11      # match standard LaTeX body font; adjust to your thesis class
+PHI           = (1.0 + np.sqrt(5.0)) / 2.0   # golden ratio ≈ 1.618
+TEXTWIDTH_IN  = 6.299    # A4 160 mm text width in inches (never change this)
+FONT_SIZE     = 11       # desired font size in the *compiled document* (pt)
+RENDER_SCALE  = 2.0      # scale factor for the saved file; fonts scale with it
 
-FIG_W    = TEXTWIDTH_IN          # width of a full-page figure
-FIG_H    = FIG_W / PHI           # ≈ 3.89 in  (golden-ratio height)
-SQUARE_W = FIG_W / 2.0           # ≈ 3.15 in  for square figures at 0.5\textwidth
+FIG_W    = TEXTWIDTH_IN * RENDER_SCALE          # saved figure width
+FIG_H    = FIG_W / PHI                          # golden-ratio height
+SQUARE_W = FIG_W / 2.0                          # for 0.5-textwidth figures
+
+_FS = FONT_SIZE * RENDER_SCALE                  # font size in the render file
 
 _RC = {
-    "font.size":            FONT_SIZE,
-    "axes.titlesize":       FONT_SIZE,
-    "axes.labelsize":       FONT_SIZE,
-    "xtick.labelsize":      FONT_SIZE - 1,
-    "ytick.labelsize":      FONT_SIZE - 1,
-    "legend.fontsize":      FONT_SIZE - 1,
-    "figure.titlesize":     FONT_SIZE,
+    "font.size":            _FS,
+    "axes.titlesize":       _FS,
+    "axes.labelsize":       _FS,
+    "xtick.labelsize":      _FS - RENDER_SCALE,
+    "ytick.labelsize":      _FS - RENDER_SCALE,
+    "legend.fontsize":      _FS - RENDER_SCALE,
+    "figure.titlesize":     _FS,
     "text.usetex":          True,
     "font.family":          "serif",
     "font.serif":           ["Computer Modern Roman"],
