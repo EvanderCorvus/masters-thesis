@@ -6,7 +6,7 @@ import json
 import seaborn as sns
 from typing import Optional
 
-from fig_style import apply_style, FONT_SIZE
+from fig_style import apply_style, FONT_SIZE, FIG_W
 
 apply_style()
 
@@ -86,21 +86,32 @@ def plot_heatmap(
     fig_w = L + ax_w + R
     fig_h = T + ax_h + B
 
+    # Scale fonts so they appear as FONT_SIZE after the figure is scaled to FIG_W in the document.
+    # For fig_w < FIG_W the figure is enlarged in LaTeX, so code fonts must be proportionally smaller.
+    doc_scale = fig_w / FIG_W
+    annot_fs = FONT_SIZE * doc_scale
+
     fig = plt.figure(figsize=(fig_w, fig_h))
     ax = fig.add_axes([L / fig_w, B / fig_h, ax_w / fig_w, ax_h / fig_h])
 
-    sns.heatmap(
-        heatmap_data,
-        annot=True,
-        fmt='.2f',
-        cmap='plasma',
-        annot_kws={'fontsize': FONT_SIZE - 3},
-        cbar_kws={'label': r'$\mathcal{J}$'},
-        ax=ax,
-    )
-    ax.invert_yaxis()
-    ax.set_xlabel(x_label)
-    ax.set_ylabel(y_label)
+    with plt.rc_context({
+        'font.size':       FONT_SIZE * doc_scale,
+        'axes.labelsize':  FONT_SIZE * doc_scale,
+        'xtick.labelsize': (FONT_SIZE - 1) * doc_scale,
+        'ytick.labelsize': (FONT_SIZE - 1) * doc_scale,
+    }):
+        sns.heatmap(
+            heatmap_data,
+            annot=True,
+            fmt='.2f',
+            cmap='plasma',
+            annot_kws={'fontsize': annot_fs},
+            cbar_kws={'label': r'$\mathcal{J}$'},
+            ax=ax,
+        )
+        ax.invert_yaxis()
+        ax.set_xlabel(x_label)
+        ax.set_ylabel(y_label)
 
     out_path = fname if fname is not None else f'{save_path}phase_diagram_{x_name}_{y_name}.pdf'
     fig.savefig(out_path, format='pdf', dpi=300, bbox_inches='tight')

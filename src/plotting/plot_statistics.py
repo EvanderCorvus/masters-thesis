@@ -200,7 +200,7 @@ def _index_to_subplot_label(index):
     return label
 
 
-def add_subplot_reference_labels(axs, x=-0.12, y=0.98, fontsize=FONT_SIZE):
+def add_subplot_reference_labels(axs, x=-0.20, y=0.98, fontsize=FONT_SIZE):
     for i, ax in enumerate(axs):
         label = _index_to_subplot_label(i)
         ax.text(
@@ -397,9 +397,9 @@ if __name__ == '__main__':
     n_plots = 3 + len(extra_plots)
 
     # Heights: 1 row → each panel is landscape (FIG_W/3 wide), use ~1.8× panel height.
-    # 2 rows → each panel golden-ratio (FIG_W/2 wide × FIG_H/2 tall) → total = FIG_H.
+    # 2 rows → 85% of FIG_W gives each panel ~2.5 in height (less cramped than FIG_H).
     _h1 = FIG_W / (3 * PHI) * 1.8   # ≈ 2.34 in
-    _h2 = FIG_H                       # ≈ 3.89 in
+    _h2 = FIG_W * 0.85               # ≈ 5.35 in — more room for 2×2 grid
 
     if n_plots == 3:
         fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, _h1), constrained_layout=True)
