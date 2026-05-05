@@ -8,14 +8,9 @@ import argparse
 import dotenv
 
 from phase_diagrams_plotting import parse_data, plot_heatmap, get_axis_label, plot_scan_stats
+from fig_style import apply_style
 
-plt.rcParams.update({
-    "font.size": 15,
-    "text.usetex": True,
-    "font.family": "serif",
-    "font.serif": ["Computer Modern Roman"],
-    "text.latex.preamble": r"\usepackage{bm}"
-})
+apply_style()
 
 PARAM_SCAN_SEPARATOR = '-'
 

@@ -6,14 +6,9 @@ import json
 import seaborn as sns
 from typing import Optional
 
+from fig_style import apply_style, SQUARE_W
 
-plt.rcParams.update({
-    "font.size": 15,
-    "text.usetex": True,
-    "font.family": "serif",
-    "font.serif": ["Computer Modern Roman"],
-    "text.latex.preamble": r"\usepackage{bm}"
-})
+apply_style()
 
 def parse_data(
     experiment_dir:str,
@@ -80,12 +75,14 @@ def plot_heatmap(
     df = df.groupby([x_name, y_name], as_index=False)['avg_normalized_return'].mean()
     heatmap_data = df.pivot(index=y_name, columns=x_name, values='avg_normalized_return')
 
-    # Create the heatmap
-    plt.figure(figsize=(5, 4))
-    sns.heatmap(heatmap_data, annot=True, fmt='.2f', cmap='plasma')#, cbar_kws={'label': r'$\langle\sum_t R(t)\rangle$'})
-    plt.xlabel(x_label) #+r'$/\sigma$'
+    # Create the heatmap.  Square figure → include at \includegraphics[width=0.5\textwidth]{...}
+    plt.figure(figsize=(SQUARE_W, SQUARE_W))
+    sns.heatmap(
+        heatmap_data, annot=True, fmt='.2f', cmap='plasma',
+        cbar_kws={'label': r'$\mathcal{J}$'},
+    )
+    plt.xlabel(x_label)
     plt.ylabel(y_label)
-    plt.title(r'$\langle\sum_t r_t/r_\mathrm{max}\rangle$')
     plt.tight_layout()
     out_path = fname if fname is not None else f'{save_path}phase_diagram_{x_name}_{y_name}.pdf'
     plt.savefig(out_path, format="pdf", dpi=300, bbox_inches="tight")
@@ -95,8 +92,8 @@ def plot_heatmap(
 
 
 AXIS_LABELS = {
-    'n_leaders': 'Area Fraction',
-    'vision_range': r'Vision Range$/\sigma$',
+    'n_leaders': r'$\phi$',
+    'vision_range': r'$r_v/\sigma$',
     'ev_factor': r'$\Gamma$',
     'relative_action_time_scale': r'$\nu$',
     'reward_scale': 'Reward Scale',

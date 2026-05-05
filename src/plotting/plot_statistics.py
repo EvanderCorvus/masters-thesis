@@ -21,15 +21,9 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from utils import center_of_mass_PBC, eigen_calculation, pair_distances
+from fig_style import apply_style, FIG_W, FIG_H, PHI, FONT_SIZE
 
-
-plt.rcParams.update({
-    "font.size": 14,
-    "text.usetex": True,
-    "font.family": "serif",
-    "font.serif": ["Computer Modern Roman"],
-    "text.latex.preamble": r"\usepackage{bm}"
-})
+apply_style()
 
 def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
     # Assume that equilibrium is reached after a third of the simulation
@@ -38,9 +32,7 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
 
     sns.histplot(distances[mask], ax=ax, kde=True, stat='density')
     ax.set_xlabel(r'$r$')
-    # ax.set_title(r'$g(r)$')
-    ax.set_title('Pair Correlation Function')
-    ax.set_ylabel('')
+    ax.set_ylabel(r'$g(r)$')
 
     legend_handles = [
         # Patch(facecolor='C0', edgecolor='C0', alpha=0.3, label='Pair-distance density'),
@@ -78,8 +70,8 @@ def plot_jensen_shannon(ax, states, size, path):
         d[i] = js
     #fig, ax = plt.subplots()
     ax.plot(np.arange(10, 100, 10), d)
-    ax.set_title('Jensen Shannon Distance')
-    ax.set_xlabel('Time Window (%)')
+    ax.set_ylabel('Jensen--Shannon distance')
+    ax.set_xlabel('Time window (\%)')
     ax.set_ylim(0, max(d)+0.1)
 
     # fig.savefig(f'{path}/jensen_shannon.png')
@@ -96,15 +88,14 @@ def plot_reward(ax, rewards, stds, reward_scale):
     #     alpha=0.5
     # )
     ax.set_ylim(0.0, 1.1)
-    ax.set_title(r'$\langle r/r_\mathrm{max} \rangle$')
-    ax.set_xlabel('Test Time Step')
-    # ax.set_title(f'Test Rewards with scaling {reward_scale}')
+    ax.set_ylabel(r'$\langle r/r_\mathrm{max} \rangle$')
+    ax.set_xlabel('Test time step')
 
 
 def plot_order_params(ax, polar_order):
-    ax.plot(polar_order, label='Polar Order')
-    ax.set_title('Polar Order')
-    ax.set_xlabel('Test Time Step')
+    ax.plot(polar_order)
+    ax.set_ylabel(r'$P$')
+    ax.set_xlabel('Test time step')
     ax.set_ylim(0., 1.1)
 
 def plot_reward_variance(ax, rewards, time_window):
@@ -116,8 +107,8 @@ def plot_reward_variance(ax, rewards, time_window):
         mean_variances[t] = variances.mean()
     
     ax.plot(mean_variances)
-    ax.set_xlabel('Train Time Step')
-    ax.set_title(r'$\langle\sigma^2_R\rangle$' + f'; Time Window: {time_window}')
+    ax.set_ylabel(r'$\langle\sigma^2_R\rangle$')
+    ax.set_xlabel(f'Train time step (window: {time_window})')
     
 def plot_obs_correlation(ax, observations):
     t, N, d = observations.shape
@@ -130,12 +121,9 @@ def plot_obs_correlation(ax, observations):
             )
         correlations[i] = np.mean(similarities)
     
-    ax.plot(correlations, label='Cosine Similarity')
-    ax.set_xlabel('Train Time Step')
-    ax.set_title(
-        # r'$\langle\cos[\angle(\bm{o}_t, \bm{o}_{t+1})]\rangle$'
-        r'$\langle S_C \rangle$'
-        )
+    ax.plot(correlations)
+    ax.set_ylabel(r'$\langle S_C \rangle$')
+    ax.set_xlabel('Train time step')
     ax.set_ylim(-1., 1.1)
 
 
@@ -168,7 +156,7 @@ def plot_orientations(
 ):
     mean_thetas, std_thetas = circular_stats_angles(thetas)
 
-    ax.set_title(r'$\langle \Phi \rangle$')
+    ax.set_ylabel(r'$\langle \Phi \rangle$')
     ax.set_yticks(
         [-np.pi, -np.pi/2, 0, np.pi/2, np.pi], 
         labels=[r'$-\pi$', r'$-\pi/2$', '0', r'$\pi/2$', r'$\pi$']
@@ -179,14 +167,14 @@ def plot_orientations(
         alpha=0.5,
     )
     ax.fill_between(
-        np.arange(len(mean_thetas)), 
-        mean_thetas-std_thetas, 
-        mean_thetas+std_thetas, 
+        np.arange(len(mean_thetas)),
+        mean_thetas-std_thetas,
+        mean_thetas+std_thetas,
         alpha=0.2,
         color='r'
     )
     ax.set_ylim(-np.pi, np.pi)
-    ax.set_xlabel('Test Time Step')
+    ax.set_xlabel('Test time step')
 
 def round_to_half(x):
     """Round to nearest integer or .5, whichever is closer."""
@@ -212,7 +200,7 @@ def _index_to_subplot_label(index):
     return label
 
 
-def add_subplot_reference_labels(axs, x=0.02, y=0.98, fontsize=14):
+def add_subplot_reference_labels(axs, x=0.02, y=0.98, fontsize=FONT_SIZE):
     for i, ax in enumerate(axs):
         label = _index_to_subplot_label(i)
         ax.text(
@@ -249,8 +237,8 @@ def plot_ev_ratio(
         # label=,#\rangle /\langle
         c='g'
     )
-    ax.set_title(r'$\langle \lambda_1 / \lambda_2\rangle $')
-    ax.set_xlabel('Test Time Step')
+    ax.set_ylabel(r'$\langle \lambda_1 / \lambda_2\rangle $')
+    ax.set_xlabel('Test time step')
 
     linthresh = 100.0
     y_min = 1.
@@ -414,15 +402,20 @@ if __name__ == '__main__':
 
     n_plots = 3 + len(extra_plots)
 
+    # Heights: 1 row → each panel is landscape (FIG_W/3 wide), use ~1.8× panel height.
+    # 2 rows → each panel golden-ratio (FIG_W/2 wide × FIG_H/2 tall) → total = FIG_H.
+    _h1 = FIG_W / (3 * PHI) * 1.8   # ≈ 2.34 in
+    _h2 = FIG_H                       # ≈ 3.89 in
+
     if n_plots == 3:
-        fig, _axs = plt.subplots(1, 3, figsize=(12, 4), constrained_layout=True)
+        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, _h1), constrained_layout=True)
         axs = list(_axs)
     elif n_plots == 4:
-        fig, _axs = plt.subplots(2, 2, figsize=(12, 8), constrained_layout=True)
+        fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, _h2), constrained_layout=True)
         axs = list(_axs.flatten())
     else:  # n_plots == 5
-        fig = plt.figure(figsize=(12, 8), constrained_layout=True)
-        gs = fig.add_gridspec(2, 6, hspace=0.45, wspace=0.4)
+        fig = plt.figure(figsize=(FIG_W, _h2), constrained_layout=True)
+        gs = fig.add_gridspec(2, 6)
         axs = [
             fig.add_subplot(gs[0, 0:2]),
             fig.add_subplot(gs[0, 2:4]),
@@ -456,7 +449,6 @@ if __name__ == '__main__':
 
     add_subplot_reference_labels(axs)
 
-    plt.tight_layout()
     fig.savefig(
         f'{os.getenv("exp_path")}plots/stats/stats_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}.pdf', 
         bbox_inches='tight'
