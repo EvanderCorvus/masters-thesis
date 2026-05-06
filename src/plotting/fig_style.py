@@ -25,7 +25,6 @@ FONT_SIZE     = 11       # desired font size in the *compiled document* (pt)
 
 FIG_W    = TEXTWIDTH_IN          # saved figure width
 FIG_H    = FIG_W / PHI                          # golden-ratio height
-SQUARE_W = FIG_W / 2.0                          # for 0.5-textwidth figures
 
 _FS = FONT_SIZE                  # font size in the render file
 

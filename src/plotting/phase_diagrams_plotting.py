@@ -62,6 +62,17 @@ def parse_data(
     df = pd.DataFrame(data_points)
     return df
 
+def _thin_ticklabels(labels: list, max_n: int) -> None:
+    """Hide tick labels beyond max_n, always keeping first and last."""
+    n = len(labels)
+    if n <= max_n:
+        return
+    step = max(1, (n - 1) // (max_n - 1))
+    keep = set(range(0, n, step)) | {n - 1}
+    for i, lbl in enumerate(labels):
+        lbl.set_visible(i in keep)
+
+
 def plot_heatmap(
     df: pd.DataFrame,
     save_path: str,
@@ -76,21 +87,13 @@ def plot_heatmap(
     heatmap_data = df.pivot(index=y_name, columns=x_name, values='avg_normalized_return')
 
     # Heatmaps are included at 0.5\linewidth, so render at half the full scale.
-    fig, ax = plt.subplots(figsize=(FIG_W / 2, FIG_H / 2))
-
-    # Scale annotation font with grid density: FONT_SIZE is correct for a ~5×5 grid;
-    # sparser grids get larger cells and need a proportionally bigger font to fill them.
-    # ref_n: grid size at which annotation = FONT_SIZE in the document.
-    # Larger ref_n → bigger annotations for all grids up to that size.
-    # _ref_n = 8
-    # annot_fs = max(FONT_SIZE, FONT_SIZE * _ref_n / max(n_rows, n_cols)) * RENDER_SCALE
+    fig, ax = plt.subplots(figsize=(FIG_W / 2, FIG_H / 2), layout='constrained')
 
     sns.heatmap(
         heatmap_data,
         annot=True,
         fmt='.2f',
         cmap='plasma',
-        # annot_kws={'fontsize': annot_fs},
         cbar_kws={'label': r'$\mathcal{J}$'},
         ax=ax,
     )
@@ -98,9 +101,16 @@ def plot_heatmap(
     ax.set_xlabel(x_label)
     ax.set_ylabel(y_label)
 
-    fig.tight_layout()
+    # Ensure y-tick labels are horizontal (seaborn can leave them rotated)
+    plt.setp(ax.get_yticklabels(), rotation=0, va='center')
+    plt.setp(ax.get_xticklabels(), rotation=45, ha='right')
+
+    # Thin labels on dense grids so they never crowd
+    _thin_ticklabels(ax.get_xticklabels(), max_n=8)
+    _thin_ticklabels(ax.get_yticklabels(), max_n=6)
+
     out_path = fname if fname is not None else f'{save_path}phase_diagram_{x_name}_{y_name}.pdf'
-    fig.savefig(out_path, format='pdf', dpi=300)
+    fig.savefig(out_path, format='pdf', bbox_inches='tight', pad_inches=0.05)
     plt.close()
 
     return df

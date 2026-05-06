@@ -389,14 +389,14 @@ if __name__ == '__main__':
     # All multi-panel figures use (FIG_W, FIG_H): golden ratio applies to the whole figure.
     # tight_layout() (called before save) handles spacing naturally without squeezing content.
     if n_plots == 3:
-        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, FIG_H))
+        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, FIG_H), layout='constrained')
         axs = list(_axs)
     elif n_plots == 4:
-        fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, FIG_H))
+        fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, FIG_H), layout='constrained')
         axs = list(_axs.flatten())
     else:  # n_plots == 5
-        fig = plt.figure(figsize=(FIG_W, FIG_H))
-        gs = fig.add_gridspec(2, 6)
+        fig = plt.figure(figsize=(FIG_W, FIG_H), layout='constrained')
+        gs = fig.add_gridspec(2, 6, hspace=0.45, wspace=0.4)
         axs = [
             fig.add_subplot(gs[0, 0:2]),
             fig.add_subplot(gs[0, 2:4]),
@@ -429,10 +429,10 @@ if __name__ == '__main__':
             )
 
     add_subplot_reference_labels(axs)
-    fig.tight_layout()
 
     fig.savefig(
         f'{os.getenv("exp_path")}plots/stats/stats_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}.pdf',
+        bbox_inches='tight', pad_inches=0.05,
         )
     plt.close(fig)
 
