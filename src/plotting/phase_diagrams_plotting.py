@@ -89,11 +89,18 @@ def plot_heatmap(
     # Heatmaps are included at 0.5\linewidth, so render at half the full scale.
     fig, ax = plt.subplots(figsize=(FIG_W / 2, FIG_H / 2), layout='constrained')
 
+    n_rows, n_cols = heatmap_data.shape
+    # Scale annotation font down for dense grids: 6 cols fits FONT_SIZE comfortably;
+    # beyond that shrink proportionally so text stays inside cells.
+    from fig_style import FONT_SIZE
+    annot_fs = max(6, FONT_SIZE * 6 / max(n_cols, 6))
+
     sns.heatmap(
         heatmap_data,
         annot=True,
         fmt='.2f',
         cmap='plasma',
+        annot_kws={'fontsize': annot_fs},
         cbar_kws={'label': r'$\mathcal{J}$'},
         ax=ax,
     )

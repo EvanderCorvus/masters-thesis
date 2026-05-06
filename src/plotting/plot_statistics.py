@@ -389,21 +389,20 @@ if __name__ == '__main__':
     # All multi-panel figures use (FIG_W, FIG_H): golden ratio applies to the whole figure.
     # tight_layout() (called before save) handles spacing naturally without squeezing content.
     if n_plots == 3:
-        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, FIG_H), layout='constrained')
+        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, FIG_W/3), layout='constrained')
         axs = list(_axs)
     elif n_plots == 4:
         fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, FIG_H), layout='constrained')
         axs = list(_axs.flatten())
     else:  # n_plots == 5
-        fig = plt.figure(figsize=(FIG_W, FIG_H), layout='constrained')
-        gs = fig.add_gridspec(2, 6, hspace=0.45, wspace=0.4)
-        axs = [
-            fig.add_subplot(gs[0, 0:2]),
-            fig.add_subplot(gs[0, 2:4]),
-            fig.add_subplot(gs[0, 4:6]),
-            fig.add_subplot(gs[1, 0:3]),
-            fig.add_subplot(gs[1, 3:6]),
-        ]
+        fig, axd = plt.subplot_mosaic(
+            [['a', 'a', 'b', 'b', 'c', 'c'],
+             ['d', 'd', 'd', 'e', 'e', 'e']],
+            figsize=(FIG_W, FIG_H),
+            layout='constrained',
+            gridspec_kw={'hspace': 0.4, 'wspace': 0.3},
+        )
+        axs = [axd['a'], axd['b'], axd['c'], axd['d'], axd['e']]
 
     plot_pair_correlation(
         axs[0],
