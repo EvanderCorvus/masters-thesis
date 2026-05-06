@@ -396,7 +396,7 @@ if __name__ == '__main__':
         axs = list(_axs.flatten())
     else:  # n_plots == 5
         fig = plt.figure(figsize=(FIG_W, FIG_H), layout='constrained')
-        subfigs = fig.subfigures(2, 1, height_ratios=[2, 3])
+        subfigs = fig.subfigures(2, 1, height_ratios=[1, 1])
 
         axs_top = subfigs[0].subplots(1, 3, gridspec_kw={'wspace': 0.05})
         axs_bot = subfigs[1].subplots(1, 2, gridspec_kw={'wspace': 0.05})
