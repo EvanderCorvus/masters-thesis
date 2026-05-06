@@ -6,7 +6,7 @@ import json
 import seaborn as sns
 from typing import Optional
 
-from fig_style import apply_style, FONT_SIZE, FIG_W, FIG_H, RENDER_SCALE
+from fig_style import apply_style, FIG_W, FIG_H
 
 apply_style()
 

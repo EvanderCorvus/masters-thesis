@@ -21,14 +21,13 @@ import numpy as np
 
 PHI           = (1.0 + np.sqrt(5.0)) / 2.0   # golden ratio ≈ 1.618
 TEXTWIDTH_IN  = 6.299    # A4 160 mm text width in inches (never change this)
-FONT_SIZE     = 13       # desired font size in the *compiled document* (pt)
-RENDER_SCALE  = 2.0      # scale factor for the saved file; fonts scale with it
+FONT_SIZE     = 11       # desired font size in the *compiled document* (pt)
 
-FIG_W    = TEXTWIDTH_IN * RENDER_SCALE          # saved figure width
+FIG_W    = TEXTWIDTH_IN          # saved figure width
 FIG_H    = FIG_W / PHI                          # golden-ratio height
 SQUARE_W = FIG_W / 2.0                          # for 0.5-textwidth figures
 
-_FS = FONT_SIZE * RENDER_SCALE                  # font size in the render file
+_FS = FONT_SIZE                  # font size in the render file
 
 _RC = {
     "font.size":            _FS,
