@@ -395,18 +395,14 @@ if __name__ == '__main__':
         fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, FIG_H), layout='constrained')
         axs = list(_axs.flatten())
     else:  # n_plots == 5
-        # Top row (3 cols): same figure-height allocation as the standalone 3-plot → FIG_W/3.
-        # Bottom row (2 cols): same rule applied → FIG_W/2.
-        fig, axd = plt.subplot_mosaic(
-            [['a', 'a', 'b', 'b', 'c', 'c'],
-             ['d', 'd', 'd', 'e', 'e', 'e']],
-            figsize=(FIG_W, FIG_H),
-            gridspec_kw={
-                'height_ratios': [2, 3],
-            },
-        )
+        fig = plt.figure(figsize=(FIG_W, FIG_H), layout='constrained')
+        subfigs = fig.subfigures(2, 1, height_ratios=[2, 3], hspace=0.12)
+
+        axs_top = subfigs[0].subplots(1, 3, gridspec_kw={'wspace': 0.05})
+        axs_bot = subfigs[1].subplots(1, 2, gridspec_kw={'wspace': 0.05})
+
         fig.tight_layout(pad=0.3, h_pad=0.5, w_pad=0.5)
-        axs = [axd['a'], axd['b'], axd['c'], axd['d'], axd['e']]
+        axs = [axs_top[0], axs_top[1], axs_top[2], axs_bot[0], axs_bot[1]]
 
     plot_pair_correlation(
         axs[0],
