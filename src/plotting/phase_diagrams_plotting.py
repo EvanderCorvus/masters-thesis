@@ -90,10 +90,10 @@ def plot_heatmap(
     fig, ax = plt.subplots(figsize=(FIG_W / 2, FIG_H / 2), layout='constrained')
 
     n_rows, n_cols = heatmap_data.shape
-    # Scale annotation font down for dense grids: 6 cols fits FONT_SIZE comfortably;
+    # Scale annotation font down for dense grids: 5 cols fits FONT_SIZE comfortably;
     # beyond that shrink proportionally so text stays inside cells.
     from fig_style import FONT_SIZE
-    annot_fs = max(6, FONT_SIZE * 6 / max(n_cols, 6))
+    annot_fs = max(6, FONT_SIZE * 5 / max(n_cols, 5))
 
     sns.heatmap(
         heatmap_data,
