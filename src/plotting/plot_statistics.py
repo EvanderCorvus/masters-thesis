@@ -401,13 +401,11 @@ if __name__ == '__main__':
             [['a', 'a', 'b', 'b', 'c', 'c'],
              ['d', 'd', 'd', 'e', 'e', 'e']],
             figsize=(FIG_W, FIG_H),
-            layout='constrained',
             gridspec_kw={
-                'height_ratios': [1, 1],
-                'hspace': 0.08,
-                'wspace': 0.08,
+                'height_ratios': [2, 3],
             },
         )
+        fig.tight_layout(pad=0.3, h_pad=0.5, w_pad=0.5)
         axs = [axd['a'], axd['b'], axd['c'], axd['d'], axd['e']]
 
     plot_pair_correlation(
