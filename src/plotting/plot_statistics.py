@@ -402,7 +402,11 @@ if __name__ == '__main__':
              ['d', 'd', 'd', 'e', 'e', 'e']],
             figsize=(FIG_W, FIG_H),
             layout='constrained',
-            gridspec_kw={'height_ratios': [2, 3]},
+            gridspec_kw={
+                'height_ratios': [1, 1],
+                'hspace': 0.08,
+                'wspace': 0.08,
+            },
         )
         axs = [axd['a'], axd['b'], axd['c'], axd['d'], axd['e']]
 
