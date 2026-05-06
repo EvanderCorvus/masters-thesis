@@ -397,11 +397,10 @@ if __name__ == '__main__':
     else:  # n_plots == 5
         # Top row (3 cols): same figure-height allocation as the standalone 3-plot → FIG_W/3.
         # Bottom row (2 cols): same rule applied → FIG_W/2.
-        # height_ratios encodes FIG_W/3 : FIG_W/2 = 2 : 3.
         fig, axd = plt.subplot_mosaic(
             [['a', 'a', 'b', 'b', 'c', 'c'],
              ['d', 'd', 'd', 'e', 'e', 'e']],
-            figsize=(FIG_W, FIG_W / 3 + FIG_W / 2),
+            figsize=(FIG_W, FIG_H),
             layout='constrained',
             gridspec_kw={'height_ratios': [2, 3]},
         )
