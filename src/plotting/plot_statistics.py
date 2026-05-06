@@ -401,7 +401,7 @@ if __name__ == '__main__':
         axs_top = subfigs[0].subplots(1, 3, gridspec_kw={'wspace': 0.05})
         axs_bot = subfigs[1].subplots(1, 2, gridspec_kw={'wspace': 0.05})
 
-        fig.tight_layout(pad=0.3, h_pad=0.5, w_pad=0.5)
+        # fig.tight_layout(pad=0.3, h_pad=0.5, w_pad=0.5)
         axs = [axs_top[0], axs_top[1], axs_top[2], axs_bot[0], axs_bot[1]]
 
     plot_pair_correlation(
