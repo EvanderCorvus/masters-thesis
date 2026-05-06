@@ -21,7 +21,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from utils import center_of_mass_PBC, eigen_calculation, pair_distances
-from fig_style import apply_style, FIG_W, FIG_H, FONT_SIZE, PHI
+from fig_style import apply_style, FIG_W, FIG_H, FONT_SIZE
 
 apply_style()
 
@@ -203,12 +203,7 @@ def _index_to_subplot_label(index):
 def add_subplot_reference_labels(axs, fontsize=FONT_SIZE):
     for i, ax in enumerate(axs):
         label = _index_to_subplot_label(i)
-        ax.text(
-            0.02, 0.98, f'({label})',
-            transform=ax.transAxes,
-            fontsize=fontsize, fontweight='bold',
-            va='top', ha='left',
-        )
+        ax.set_title(f'({label})', loc='left', fontsize=fontsize, fontweight='bold')
 
 
 def plot_ev_ratio(
@@ -394,16 +389,14 @@ if __name__ == '__main__':
     # All multi-panel figures use (FIG_W, FIG_H): golden ratio applies to the whole figure.
     # tight_layout() (called before save) handles spacing naturally without squeezing content.
     if n_plots == 3:
-        # FIG_H suits 2×2; for 1×3, each panel would be portrait. Use per-panel
-        # golden ratio instead: height = panel_width / PHI = FIG_W / (3 * PHI).
-        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, FIG_W / (3 * PHI)), layout='constrained')
+        fig, _axs = plt.subplots(1, 3, figsize=(FIG_W, FIG_H), layout='constrained')
         axs = list(_axs)
     elif n_plots == 4:
         fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, FIG_H), layout='constrained')
         axs = list(_axs.flatten())
     else:  # n_plots == 5
         fig = plt.figure(figsize=(FIG_W, FIG_H), layout='constrained')
-        gs = fig.add_gridspec(2, 6)
+        gs = fig.add_gridspec(2, 6, hspace=0.45, wspace=0.4)
         axs = [
             fig.add_subplot(gs[0, 0:2]),
             fig.add_subplot(gs[0, 2:4]),
