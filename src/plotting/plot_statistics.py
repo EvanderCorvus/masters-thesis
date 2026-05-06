@@ -21,7 +21,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from utils import center_of_mass_PBC, eigen_calculation, pair_distances
-from fig_style import apply_style, FIG_W, FIG_H, FONT_SIZE, PHI
+from fig_style import apply_style, FIG_W, FIG_H, FONT_SIZE
 
 apply_style()
 
@@ -395,20 +395,15 @@ if __name__ == '__main__':
         fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, FIG_H), layout='constrained')
         axs = list(_axs.flatten())
     else:  # n_plots == 5
-        # Each row gets the golden-ratio height for its panel width:
-        #   top row  (3 cols): panel_w = FIG_W/3  → h = FIG_W/(3·φ)
-        #   bottom row (2 cols): panel_w = FIG_W/2 → h = FIG_W/(2·φ)
-        # height_ratios [2, 3] encodes that 1/3 : 1/2 = 2 : 3.
-        # constrained_layout uses these as axes-area proportions and adds
-        # label/tick clearance on top, so every panel ends up golden-ratio.
-        top_h = FIG_W / (3 * PHI)
-        bot_h = FIG_W / (2 * PHI)
+        # Top panels are FIG_W/3 wide, bottom panels are FIG_W/2 wide (ratio 2:3),
+        # so the bottom row needs 50% more height to keep equal aspect ratios.
+        # FIG_H is already sized for a 2-row figure including label clearance.
         fig, axd = plt.subplot_mosaic(
             [['a', 'a', 'b', 'b', 'c', 'c'],
              ['d', 'd', 'd', 'e', 'e', 'e']],
-            figsize=(FIG_W, top_h + bot_h),
+            figsize=(FIG_W, FIG_H),
             layout='constrained',
-            gridspec_kw={'height_ratios': [top_h, bot_h]},
+            gridspec_kw={'height_ratios': [2, 3]},
         )
         axs = [axd['a'], axd['b'], axd['c'], axd['d'], axd['e']]
 
