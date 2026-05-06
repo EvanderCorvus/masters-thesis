@@ -19,17 +19,11 @@ import cmocean
 
 from utils import center_of_mass_PBC, eigen_calculation
 from eigenvector_kde_plot import generate_eigenvector_kde_plot
+from fig_style import apply_style, FIG_W, FONT_SIZE
 
+apply_style()
 
 cmap = cmocean.cm.phase
-
-plt.rcParams.update({
-    "font.size": 12,
-    "text.usetex": True,
-    "font.family": "serif",
-    "font.serif": ["Computer Modern Roman"],
-    "text.latex.preamble": r"\usepackage{bm}"
-})
 
 
 def generate_scatter_plots(
@@ -125,11 +119,11 @@ def generate_scatter_plots(
 
 
 def generate_snapshot_grid(
-        data, 
+        data,
         orientations,
-        size, 
-        diameter, 
-        path, 
+        size,
+        diameter,
+        path,
         start_frame,
         end_frame,
         dt,
@@ -138,23 +132,33 @@ def generate_snapshot_grid(
         fname=None,
         color_scheme=None,
         vision_range=None,
-        title='Test Run Snapshots',
+        title=None,
         flip_eigen_sign=True,
     ):
-    
-    end_frame = min(end_frame, len(data) - 1)
-    idxs = np.linspace(start_frame, end_frame, 4, dtype=int)
-    
-    fig, axes = plt.subplots(1, 4, figsize=(12, 3.5), sharex=True, sharey=True, constrained_layout=True)
-    axes = axes.flatten()
-    act_frequency = np.ceil(relative_action_time_scale/(rotational_diffusion*dt)).astype(int)
 
-    fig.suptitle(title, fontsize=14, y=1.05)
-    
+    end_frame = min(end_frame, len(data) - 1)
+    n_snapshots = 4
+    idxs = np.linspace(start_frame, end_frame, n_snapshots, dtype=int)
+
+    # Each panel must be square (env is square).  Panel width ≈ FIG_W / n_snapshots;
+    # figure height = panel_width + label overhead (panel titles + tick labels).
+    # constrained_layout enforces the 1:1 aspect via ax.set_aspect('equal') below.
+    panel_w = FIG_W / n_snapshots
+    fig, axes = plt.subplots(
+        1, n_snapshots,
+        figsize=(FIG_W, panel_w + 0.6),
+        sharex=True, sharey=True,
+        layout='constrained',
+    )
+    axes = axes.flatten()
+    act_frequency = np.ceil(relative_action_time_scale / (rotational_diffusion * dt)).astype(int)
+
+    if title is not None:
+        fig.suptitle(title, fontsize=FONT_SIZE)
+
     bbox = axes[0].get_window_extent().transformed(fig.dpi_scale_trans.inverted())
     ax_width_in = bbox.width
-    s = (diameter*ax_width_in/size*72)**2
-    heatmap_im = None
+    s = (diameter * ax_width_in / size * 72) ** 2
 
     for ax, i in zip(axes, idxs):
         ax.set_xlim(0, size)
@@ -165,40 +169,30 @@ def generate_snapshot_grid(
         _, _, eigenvector = eigen_calculation(data[i], size, flip_sign=flip_eigen_sign)
         eigenvector_norm = np.linalg.norm(eigenvector)
         eigenvector_scaled = eigenvector / eigenvector_norm * 0.2 * size if eigenvector_norm > 1e-12 else eigenvector
-        avg_orientation_vector = np.mean(
-            np.exp(1j*orientations[i])
-        )
+        avg_orientation_vector = np.mean(np.exp(1j * orientations[i]))
         colors = np.linspace(0, 1, data.shape[1])
-        
+
         ax.scatter(data[i, :, 0], data[i, :, 1], c=colors, s=s)
         ax.arrow(
-            CoM[0], CoM[1], 
+            CoM[0], CoM[1],
             eigenvector_scaled[0], eigenvector_scaled[1],
-            head_width=size*0.02, head_length=size*0.03, 
-            fc='black', ec='black', linewidth=2, label=r'$\bm{v}_1$'
+            head_width=size * 0.02, head_length=size * 0.03,
+            fc='black', ec='black', linewidth=2, label=r'$\bm{v}_1$',
         )
         ax.arrow(
             CoM[0], CoM[1],
             avg_orientation_vector.real,
             avg_orientation_vector.imag,
-            head_width=size*0.02, head_length=size*0.03,
-            fc='blue', ec='blue', linewidth=2, label=r'$\langle\bm{e}\rangle$'
+            head_width=size * 0.02, head_length=size * 0.03,
+            fc='blue', ec='blue', linewidth=2, label=r'$\langle\bm{e}\rangle$',
         )
         ax.scatter(CoM[0], CoM[1], c='red', s=100, marker='1', label='CoM')
-        ax.set_title(rf'$t = {i*dt*act_frequency:.1f}$')
-        
+        ax.set_title(rf'$t = {i * dt * act_frequency:.1f}$')
+
     handles, labels = axes[0].get_legend_handles_labels()
-    # fig.legend(handles, labels, loc='upper left', bbox_to_anchor=(0, 1), ncol=3)
-    fig.legend(handles, labels, loc='upper left', bbox_to_anchor=(0.0, 1.07), 
-           ncol=3, bbox_transform=fig.transFigure)
+    axes[-1].legend(handles, labels, loc='upper right', fontsize=FONT_SIZE - 2)
 
-    if heatmap_im is not None:
-        sm = plt.cm.ScalarMappable(cmap='RdGy', norm=plt.Normalize(vmin=-1, vmax=1))
-        sm.set_array([])
-        cbar = fig.colorbar(sm, ax=axes.tolist(), shrink=0.6, pad=0.02)
-        cbar.set_label(r'$\langle$', fontsize=14)
-
-    fig.savefig(f'{path}/{fname}.pdf', bbox_inches='tight')
+    fig.savefig(f'{path}/{fname}.pdf', bbox_inches='tight', pad_inches=0.05)
     plt.close(fig)
 
 

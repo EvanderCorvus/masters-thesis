@@ -395,13 +395,13 @@ if __name__ == '__main__':
         fig, _axs = plt.subplots(2, 2, figsize=(FIG_W, FIG_H), layout='constrained')
         axs = list(_axs.flatten())
     else:  # n_plots == 5
-        # Top panels are FIG_W/3 wide, bottom panels are FIG_W/2 wide (ratio 2:3),
-        # so the bottom row needs 50% more height to keep equal aspect ratios.
-        # FIG_H is already sized for a 2-row figure including label clearance.
+        # Top row (3 cols): same figure-height allocation as the standalone 3-plot → FIG_W/3.
+        # Bottom row (2 cols): same rule applied → FIG_W/2.
+        # height_ratios encodes FIG_W/3 : FIG_W/2 = 2 : 3.
         fig, axd = plt.subplot_mosaic(
             [['a', 'a', 'b', 'b', 'c', 'c'],
              ['d', 'd', 'd', 'e', 'e', 'e']],
-            figsize=(FIG_W, FIG_H),
+            figsize=(FIG_W, FIG_W / 3 + FIG_W / 2),
             layout='constrained',
             gridspec_kw={'height_ratios': [2, 3]},
         )
