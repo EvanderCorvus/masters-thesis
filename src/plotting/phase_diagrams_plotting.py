@@ -82,15 +82,15 @@ def plot_heatmap(
     # sparser grids get larger cells and need a proportionally bigger font to fill them.
     # ref_n: grid size at which annotation = FONT_SIZE in the document.
     # Larger ref_n → bigger annotations for all grids up to that size.
-    _ref_n = 8
-    annot_fs = max(FONT_SIZE, FONT_SIZE * _ref_n / max(n_rows, n_cols)) * RENDER_SCALE
+    # _ref_n = 8
+    # annot_fs = max(FONT_SIZE, FONT_SIZE * _ref_n / max(n_rows, n_cols)) * RENDER_SCALE
 
     sns.heatmap(
         heatmap_data,
         annot=True,
         fmt='.2f',
         cmap='plasma',
-        annot_kws={'fontsize': annot_fs},
+        # annot_kws={'fontsize': annot_fs},
         cbar_kws={'label': r'$\mathcal{J}$'},
         ax=ax,
     )

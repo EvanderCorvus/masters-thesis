@@ -21,7 +21,7 @@ import numpy as np
 
 PHI           = (1.0 + np.sqrt(5.0)) / 2.0   # golden ratio ≈ 1.618
 TEXTWIDTH_IN  = 6.299    # A4 160 mm text width in inches (never change this)
-FONT_SIZE     = 11       # desired font size in the *compiled document* (pt)
+FONT_SIZE     = 13       # desired font size in the *compiled document* (pt)
 RENDER_SCALE  = 2.0      # scale factor for the saved file; fonts scale with it
 
 FIG_W    = TEXTWIDTH_IN * RENDER_SCALE          # saved figure width
@@ -32,12 +32,12 @@ _FS = FONT_SIZE * RENDER_SCALE                  # font size in the render file
 
 _RC = {
     "font.size":            _FS,
-    "axes.titlesize":       _FS,
-    "axes.labelsize":       _FS,
-    "xtick.labelsize":      _FS - RENDER_SCALE,
-    "ytick.labelsize":      _FS - RENDER_SCALE,
-    "legend.fontsize":      _FS - RENDER_SCALE,
-    "figure.titlesize":     _FS,
+    # "axes.titlesize":       _FS,
+    # "axes.labelsize":       _FS,
+    # # "xtick.labelsize":      _FS - RENDER_SCALE,
+    # # "ytick.labelsize":      _FS - RENDER_SCALE,
+    # # "legend.fontsize":      _FS - RENDER_SCALE,
+    # "figure.titlesize":     _FS,
     "text.usetex":          True,
     "font.family":          "serif",
     "font.serif":           ["Computer Modern Roman"],
