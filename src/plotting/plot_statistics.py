@@ -21,7 +21,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from utils import center_of_mass_PBC, eigen_calculation, pair_distances
-from fig_style import apply_style, FIG_W, FIG_H, FONT_SIZE
+from fig_style import apply_style, FIG_W, FIG_H, FONT_SIZE, PALETTE
 
 apply_style()
 
@@ -33,7 +33,7 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
 
     binwidth = d0 / 10 if d0 is not None else r_max / 50
     sns.histplot(data, ax=ax, kde=False, stat='density', binwidth=binwidth,
-                 color='#1f77b4', linewidth=0)
+                 color=PALETTE["DATA"], linewidth=0)
 
     ax.set_xlabel(r'$r$')
     ax.set_ylabel(r'$g(r)$')
@@ -41,12 +41,11 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
     legend_handles = []
 
     if d0 is not None:
-        ax.axvline(d0, color='#d62728', linestyle='--', label=r'$\sigma$')
-        legend_handles.append(Line2D([], [], color='#d62728', linestyle='--', label=r'$\sigma$'))
-    # ax.axvline(D, color='g', linestyle='--', label='Particle Diameter')
+        ax.axvline(d0, color=PALETTE["REF_SIGMA"], linestyle='--', label=r'$\sigma$')
+        legend_handles.append(Line2D([], [], color=PALETTE["REF_SIGMA"], linestyle='--', label=r'$\sigma$'))
     if vision_range is not None and vision_range <= size/2:
-        ax.axvline(vision_range, color='#2ca02c', linestyle='--', label=r'$r_v$')
-        legend_handles.append(Line2D([], [], color='#2ca02c', linestyle='--', label=r'$r_v$'))
+        ax.axvline(vision_range, color=PALETTE["REF_VISION"], linestyle='--', label=r'$r_v$')
+        legend_handles.append(Line2D([], [], color=PALETTE["REF_VISION"], linestyle='--', label=r'$r_v$'))
 
     ax.legend(handles=legend_handles)
 
@@ -70,7 +69,7 @@ def plot_jensen_shannon(ax, states, size, path):
         js = jensenshannon(counts_i, counts_final)
         d[i] = js
     #fig, ax = plt.subplots()
-    ax.plot(np.arange(10, 100, 10), d)
+    ax.plot(np.arange(10, 100, 10), d, color=PALETTE["DATA"])
     ax.set_ylabel('Jensen--Shannon distance')
     ax.set_xlabel('Time window (\%)')
     ax.set_ylim(0, max(d)+0.1)
@@ -81,7 +80,7 @@ def plot_jensen_shannon(ax, states, size, path):
 
 def plot_reward(ax, rewards, stds, reward_scale):
     reduced_rewards = rewards/reward_scale
-    ax.plot(reduced_rewards)
+    ax.plot(reduced_rewards, color=PALETTE["DATA"])
     # ax.fill_between(
     #     np.arange(len(rewards)), 
     #     reduced_rewards-stds, 
@@ -94,7 +93,7 @@ def plot_reward(ax, rewards, stds, reward_scale):
 
 
 def plot_order_params(ax, polar_order):
-    ax.plot(polar_order)
+    ax.plot(polar_order, color=PALETTE["DATA"])
     ax.set_ylabel(r'$P$')
     ax.set_xlabel('Test time step')
     ax.set_ylim(0., 1.1)
@@ -107,7 +106,7 @@ def plot_reward_variance(ax, rewards, time_window):
         variances = np.var(subset, axis=0)
         mean_variances[t] = variances.mean()
     
-    ax.plot(mean_variances)
+    ax.plot(mean_variances, color=PALETTE["DATA"])
     ax.set_ylabel(r'$\langle\sigma^2_R\rangle$')
     ax.set_xlabel(f'Train time step (window: {time_window})')
     
@@ -122,7 +121,7 @@ def plot_obs_correlation(ax, observations):
             )
         correlations[i] = np.mean(similarities)
     
-    ax.plot(correlations)
+    ax.plot(correlations, color=PALETTE["DATA"])
     ax.set_ylabel(r'$\langle S_C \rangle$')
     ax.set_xlabel('Train time step')
     ax.set_ylim(-1., 1.1)
@@ -163,16 +162,16 @@ def plot_orientations(
         labels=[r'$-\pi$', r'$-\pi/2$', '0', r'$\pi/2$', r'$\pi$']
     )
     ax.plot(
-        mean_thetas, 
-        c='r',
-        alpha=0.5,
+        mean_thetas,
+        color=PALETTE["DATA"],
+        alpha=0.9,
     )
     ax.fill_between(
         np.arange(len(mean_thetas)),
         mean_thetas-std_thetas,
         mean_thetas+std_thetas,
-        alpha=0.2,
-        color='r'
+        alpha=0.25,
+        color=PALETTE["DATA_FILL"]
     )
     ax.set_ylim(-np.pi, np.pi)
     ax.set_xlabel('Test time step')
@@ -217,11 +216,7 @@ def plot_ev_ratio(
         ev_ratio = np.divide(lambda1, lambda2)
     ev_mean = np.nanmean(ev_ratio, axis=1)
 
-    ax.plot(
-        ev_mean,
-        # label=,#\rangle /\langle
-        c='g'
-    )
+    ax.plot(ev_mean, color=PALETTE["DATA"])
     ax.set_ylabel(r'$\langle \lambda_1 / \lambda_2\rangle $')
     ax.set_xlabel('Test time step')
 
@@ -259,7 +254,7 @@ def plot_ev_ratio(
     ax.grid(True, which='major', axis='y', linestyle='-', linewidth=0.5, alpha=0.4)
 
     if ev_factor is not None:
-        ax.axhline(ev_factor, color='b', linestyle='--', label=r'$\Gamma$')
+        ax.axhline(ev_factor, color=PALETTE["REF_TARGET"], linestyle='--', label=r'$\Gamma$')
         ax.legend(loc='upper right')
 
 
