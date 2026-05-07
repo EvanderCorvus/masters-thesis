@@ -33,7 +33,7 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
 
     binwidth = d0 / 10 if d0 is not None else r_max / 50
     sns.histplot(data, ax=ax, kde=False, stat='density', binwidth=binwidth,
-                 color='#2AB7CA', linewidth=0)
+                 color='C0', linewidth=0)
 
     ax.set_xlabel(r'$r$')
     ax.set_ylabel(r'$g(r)$')
@@ -41,8 +41,8 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
     legend_handles = []
 
     if d0 is not None:
-        ax.axvline(d0, color='r', linestyle='--', label=r'$\sigma$')
-        legend_handles.append(Line2D([], [], color='r', linestyle='--', label=r'$\sigma$'))
+        ax.axvline(d0, color='C1', linestyle='--', label=r'$\sigma$')
+        legend_handles.append(Line2D([], [], color='C1', linestyle='--', label=r'$\sigma$'))
     # ax.axvline(D, color='g', linestyle='--', label='Particle Diameter')
     if vision_range is not None and vision_range <= size/2:
         ax.axvline(vision_range, color='b', linestyle='--', label=r'$r_v$')
