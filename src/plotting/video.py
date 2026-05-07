@@ -189,7 +189,7 @@ def generate_snapshot_grid(
         ax.set_title(rf'$t = {i * dt * act_frequency:.1f}$')
 
     handles, labels = axes[0].get_legend_handles_labels()
-    axes[-1].legend(handles, labels, loc='upper right', fontsize=FONT_SIZE - 2)
+    axes[-1].legend(handles, labels, loc='best', fontsize=FONT_SIZE - 2)
 
     fig.savefig(f'{path}/{fname}.pdf', bbox_inches='tight', pad_inches=0.05)
     plt.close(fig)
@@ -204,10 +204,10 @@ def generate_trajectory_plot(
     fname='trajectories',
     ratio=1.,
     frame_skip=1,
-    alpha=0.05,
+    alpha=0.04,
     angle_cmap=cmap,
     show_arrows=True,
-    arrow_alpha=0.05,
+    arrow_alpha=0.025,
     flip_eigen_sign=False,
 ):
     """Overlay all frames in the CoM frame into a single scatter plot.
@@ -259,13 +259,13 @@ def generate_trajectory_plot(
     ys = disp[:, :, 1].ravel()
 
     half = size / 2
-    fig, ax = plt.subplots(figsize=(5, 5))
+    fig, ax = plt.subplots(figsize=(FIG_W/2, FIG_W/2))
     ax.set_xlim(-half, half)
     ax.set_ylim(-half, half)
     ax.set_xlabel(r'$\Delta x$')
     ax.set_ylabel(r'$\Delta y$')
     ax.set_aspect('equal')
-    ax.set_title('Agent positions in CoM frame')
+    # ax.set_title('Agent positions in CoM frame')
     ax.axhline(0, color='grey', linewidth=0.6, alpha=0.5, zorder=0)
     ax.axvline(0, color='grey', linewidth=0.6, alpha=0.5, zorder=0)
 
@@ -375,8 +375,8 @@ if __name__ == '__main__':
     parser.add_argument('-r', '--reward_type', type=str, default="moment_of_inertia")
     parser.add_argument('-s', '--reward_subtype', type=str, default=None)
     parser.add_argument('-m', '--mode', type=str, default='video')
-    parser.add_argument('-t', '--start', type=float, default=0.9)
-    parser.add_argument('-n', '--end', type=float, default=1.0)
+    parser.add_argument('-t', '--start', type=float, default=0.95) # Cosine 0.95 / Asymmetry 0.9 /
+    parser.add_argument('-n', '--end', type=float, default=0.97) # Cosine 0.97 / Asymmetry 1.0 /
     args = parser.parse_args()
 
 
@@ -423,7 +423,6 @@ if __name__ == '__main__':
     rewards = rewards[1:]
     # observations = observations[1:]
     max_dist = np.sqrt((config['env_size']**2)/2 )
-# f'{os.getenv("exp_path")}plots/stats/stats_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}.pdf',
     if args.mode == 'video':
         generate_scatter_plots(
             states, 
@@ -464,7 +463,7 @@ if __name__ == '__main__':
             config['env_size'],
             config['sigma'],
             os.getenv('exp_path')+"plots/trajectories",
-            fname=f"traj_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}",
+            fname=f"traj_{args.reward_subtype}_{args.exp_id.strip('/').replace('/', '_')}",
             flip_eigen_sign=True,
             show_arrows=False,
         )
