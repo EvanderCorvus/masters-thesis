@@ -170,7 +170,7 @@ def plot_orientations(
         np.arange(len(mean_thetas)),
         mean_thetas-std_thetas,
         mean_thetas+std_thetas,
-        alpha=0.25,
+        alpha=0.45,
         color=PALETTE["DATA_FILL"]
     )
     ax.set_ylim(-np.pi, np.pi)

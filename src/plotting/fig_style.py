@@ -53,6 +53,6 @@ PALETTE = {
     "DATA":       "#1F78B4",   # strong blue — all data (histograms, time series)
     "DATA_FILL":  "#A6CEE3",   # light blue — confidence/fill regions
     "REF_SIGMA":  "#E31A1C",   # vivid red  — σ (particle-diameter axvline)
-    "REF_VISION": "#33A02C",   # strong green — r_v (vision-range axvline)
+    "REF_VISION": "#1A6314",   # dark green — r_v (vision-range axvline)
     "REF_TARGET": "#FF7F00",   # orange — Γ / ev_factor axhline
 }
