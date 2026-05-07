@@ -32,13 +32,8 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
     data = distances[distances < r_max]
 
     binwidth = d0 / 10 if d0 is not None else r_max / 50
-    bins = np.arange(data.min(), data.max() + binwidth, binwidth)
-    counts, edges = np.histogram(data, bins=bins, density=True)
-    norm = plt.Normalize(edges[0], edges[-1])
-    cmap = plt.get_cmap('cmr.ocean')
-    for left, right, count in zip(edges[:-1], edges[1:], counts):
-        ax.bar(left, count, width=right - left, color=cmap(norm((left + right) / 2)),
-               align='edge', linewidth=0)
+    sns.histplot(data, ax=ax, kde=False, stat='density', binwidth=binwidth,
+                 color='#2AB7CA', linewidth=0)
 
     ax.set_xlabel(r'$r$')
     ax.set_ylabel(r'$g(r)$')
