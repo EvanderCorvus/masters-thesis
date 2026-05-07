@@ -452,7 +452,7 @@ if __name__ == '__main__':
             config['dt'],
             config['relative_action_time_scale'],
             config['rotational_diffusion'],
-            fname=f"snapshots_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}",
+            fname=f"snapshots_{args.reward_subtype}_{args.exp_id.strip('/').replace('/', '_')}",
             color_scheme=config['reward_type'],
             vision_range=config.get('vision_range'),
             flip_eigen_sign=True,
