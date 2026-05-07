@@ -28,16 +28,15 @@ apply_style()
 def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
     # Assume that equilibrium is reached after a third of the simulation
     distances = pair_distances(states[states.shape[0] // 3:], size)
-    mask = distances < size/2
+    r_max = size / 2
+    data = distances[distances < r_max]
 
-    sns.histplot(distances[mask], ax=ax, kde=True, stat='density')
+    sns.histplot(data, ax=ax, kde=False, stat='density')
+
     ax.set_xlabel(r'$r$')
     ax.set_ylabel(r'$g(r)$')
 
-    legend_handles = [
-        # Patch(facecolor='C0', edgecolor='C0', alpha=0.3, label='Pair-distance density'),
-        Line2D([], [], color='C0', label='KDE'),
-    ]
+    legend_handles = []
 
     if d0 is not None:
         ax.axvline(d0, color='r', linestyle='--', label=r'$\sigma$')
