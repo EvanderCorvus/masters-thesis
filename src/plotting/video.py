@@ -18,7 +18,6 @@ from numba import njit, prange
 import cmocean
 
 from utils import center_of_mass_PBC, eigen_calculation
-from eigenvector_kde_plot import generate_eigenvector_kde_plot
 from fig_style import apply_style, FIG_W, FONT_SIZE
 
 apply_style()
@@ -424,14 +423,14 @@ if __name__ == '__main__':
     rewards = rewards[1:]
     # observations = observations[1:]
     max_dist = np.sqrt((config['env_size']**2)/2 )
-
+# f'{os.getenv("exp_path")}plots/stats/stats_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}.pdf',
     if args.mode == 'video':
         generate_scatter_plots(
             states, 
             orientations,
             config['env_size'],
             config['sigma'],
-            os.getenv('exp_path')+"plots",
+            os.getenv('exp_path')+"plots/videos",
             plot_frame_skip, 
             orientations,
             config['reward_type'],
@@ -447,13 +446,13 @@ if __name__ == '__main__':
             orientations,
             config['env_size'],
             config['sigma'],
-            os.getenv('exp_path')+"plots",
+            os.getenv('exp_path')+"plots/snapshots",
             int(args.start * n_frames),
             int(args.end * n_frames),
             config['dt'],
             config['relative_action_time_scale'],
             config['rotational_diffusion'],
-            fname=f"snapshots_{args.reward_subtype}_{os.path.basename(args.exp_id.rstrip('/'))}",
+            fname=f"snapshots_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}",
             color_scheme=config['reward_type'],
             vision_range=config.get('vision_range'),
             flip_eigen_sign=True,
@@ -464,17 +463,9 @@ if __name__ == '__main__':
             orientations,
             config['env_size'],
             config['sigma'],
-            os.getenv('exp_path')+"plots",
-            fname=f"trajectories_{args.reward_subtype}_{os.path.basename(args.exp_id.rstrip('/'))}",
+            os.getenv('exp_path')+"plots/trajectories",
+            fname=f"traj_{args.reward_subtype}_{args.exp_id.strip("/").replace("/", "_")}",
             flip_eigen_sign=True,
             show_arrows=False,
-        )
-    elif args.mode == 'kde':
-        generate_eigenvector_kde_plot(
-            states,
-            config['env_size'],
-            os.getenv('exp_path')+"plots",
-            fname=f"eigenvector_kde_{args.reward_subtype}_{os.path.basename(args.exp_id.rstrip('/'))}",
-            angle_cmap=cmap,
         )
     print('Plotting Completed.')
