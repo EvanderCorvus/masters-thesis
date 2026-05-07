@@ -31,7 +31,8 @@ def plot_pair_correlation(ax, states, size, D, vision_range, d0=0.1):
     r_max = size / 2
     data = distances[distances < r_max]
 
-    sns.histplot(data, ax=ax, kde=False, stat='density')
+    binwidth = d0 / 10 if d0 is not None else r_max / 50
+    sns.histplot(data, ax=ax, kde=False, stat='density', binwidth=binwidth)
 
     ax.set_xlabel(r'$r$')
     ax.set_ylabel(r'$g(r)$')
