@@ -12,3 +12,4 @@ benchmark_results.png
 config_sinexpv2.json
 src/configs/
 *.sh
+CLAUDE.md
