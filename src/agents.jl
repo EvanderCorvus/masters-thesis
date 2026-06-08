@@ -5,11 +5,11 @@ using PyCall
 using NearestNeighbors
 using StaticArrays
 
-
 include("reward.jl")
 include("utils.jl")
 include("pydata.jl")
 include("config.jl")
+
 
 @agent struct ABP(ContinuousAgent{2,Float64})
     orientation::Float64 = rand() * 2π - π
